@@ -66,13 +66,15 @@ describe("LunchflowClient", () => {
 
   it("maps HTTP 401 to unauthorized and redacts the API key from error text", async () => {
     const secret = "lf_super_secret_api_key_987654";
-    global.fetch = jest.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          code: "UNAUTHORIZED",
-          message: `Invalid key ${secret}`,
-        }),
-        { status: 401 },
+    global.fetch = jest.fn().mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            code: "UNAUTHORIZED",
+            message: `Invalid key ${secret}`,
+          }),
+          { status: 401 },
+        ),
       ),
     ) as unknown as typeof fetch;
 

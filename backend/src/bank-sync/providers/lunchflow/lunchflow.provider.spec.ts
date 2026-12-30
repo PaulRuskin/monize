@@ -1,6 +1,6 @@
 import { LunchflowClient } from "./lunchflow.client";
 import { LunchflowProvider } from "./lunchflow.provider";
-import { UNKNOWN_BANK_OPERATION } from "../../bank-operation";
+import { NO_BANK_OPERATION } from "../../bank-operation";
 
 describe("LunchflowProvider", () => {
   const client = {
@@ -31,7 +31,7 @@ describe("LunchflowProvider", () => {
           transactionDate: null,
           counterpartyName: "Old",
           remittance: [],
-          operation: UNKNOWN_BANK_OPERATION,
+          operation: NO_BANK_OPERATION,
         },
         {
           entryReference: "t2",
@@ -46,7 +46,7 @@ describe("LunchflowProvider", () => {
           transactionDate: null,
           counterpartyName: "InWindow",
           remittance: [],
-          operation: UNKNOWN_BANK_OPERATION,
+          operation: NO_BANK_OPERATION,
         },
       ],
     });
@@ -89,7 +89,7 @@ describe("LunchflowProvider", () => {
           transactionDate: null,
           counterpartyName: "InWindow",
           remittance: [],
-          operation: UNKNOWN_BANK_OPERATION,
+          operation: NO_BANK_OPERATION,
         },
       ],
     });

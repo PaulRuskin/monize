@@ -1,6 +1,6 @@
-import { isCalendarDate } from "../../../common/calendar-date";
+import { isCalendarDate } from "../../../common/validators/is-calendar-date.validator";
 import { FIAT_MONEY_DECIMALS, moneyUnits } from "../../../common/round.util";
-import { UNKNOWN_BANK_OPERATION } from "../../bank-operation";
+import { NO_BANK_OPERATION } from "../../bank-operation";
 import { BankSyncProviderError } from "../bank-sync-provider.errors";
 import type {
   BankBalance,
@@ -208,7 +208,7 @@ export function mapLunchflowTransactionsPage(
         transactionDate: null,
         counterpartyName: null,
         remittance: [],
-        operation: UNKNOWN_BANK_OPERATION,
+        operation: NO_BANK_OPERATION,
       });
       continue;
     }
@@ -253,7 +253,7 @@ export function mapLunchflowTransactionsPage(
       transactionDate: null,
       counterpartyName: merchant,
       remittance: description ? [description] : [],
-      operation: UNKNOWN_BANK_OPERATION,
+      operation: NO_BANK_OPERATION,
     });
   }
 

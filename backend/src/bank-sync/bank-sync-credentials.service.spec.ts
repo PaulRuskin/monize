@@ -57,6 +57,7 @@ describe("BankSyncCredentialsService", () => {
       applicationId: "app-1",
       privateKeyEnc,
       accessUrlEnc: null,
+      apiKeyEnc: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
