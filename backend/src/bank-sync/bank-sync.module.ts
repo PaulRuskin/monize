@@ -7,6 +7,12 @@ import { SimplefinTransport } from "./providers/simplefin/simplefin.transport";
 import { SimplefinCredentialsService } from "./simplefin-credentials.service";
 import { SimplefinRequestBudgetService } from "./simplefin-request-budget.service";
 import { SimplefinReadStoreService } from "./simplefin-read-store.service";
+import { LunchflowController } from "./lunchflow.controller";
+import { LunchflowCredentialsService } from "./lunchflow-credentials.service";
+import { LunchflowDiscoveryService } from "./lunchflow-discovery.service";
+import { LunchflowSetupService } from "./lunchflow-setup.service";
+import { LunchflowClient } from "./providers/lunchflow/lunchflow.client";
+import { LunchflowProvider } from "./providers/lunchflow/lunchflow.provider";
 import { Module, type OnModuleInit } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { AccountsModule } from "../accounts/accounts.module";
@@ -74,7 +80,7 @@ import { EnableBankingProvider } from "./providers/enable-banking/enable-banking
     // imports nothing that imports back here, so the edge is bare.
     NotificationsModule,
   ],
-  controllers: [BankSyncController, SimplefinController],
+  controllers: [BankSyncController, SimplefinController, LunchflowController],
   providers: [
     EnableBankingProvider,
     BankSyncProviderRegistry,
@@ -87,6 +93,11 @@ import { EnableBankingProvider } from "./providers/enable-banking/enable-banking
     { provide: SimplefinTransport, useFactory: () => new SimplefinTransport() },
     SimplefinRequestBudgetService,
     SimplefinReadStoreService,
+    LunchflowCredentialsService,
+    LunchflowSetupService,
+    LunchflowDiscoveryService,
+    LunchflowClient,
+    LunchflowProvider,
     BankSyncConnectionsService,
     BankSyncWriterService,
     BankSyncPreviewService,

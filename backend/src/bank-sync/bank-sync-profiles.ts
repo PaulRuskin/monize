@@ -10,6 +10,7 @@ import {
 } from "./bank-sync.constants";
 import defaultProfileFile from "./profiles/default.json";
 import simplefinDefaultProfileFile from "./profiles/simplefin/default.json";
+import lunchflowDefaultProfileFile from "./profiles/lunchflow/default.json";
 import pkoBpProfileFile from "./profiles/pl/pko-bp.json";
 
 /**
@@ -201,7 +202,11 @@ export function assertNoPersonalData(raw: unknown, origin: string): void {
 // -- Shape ---------------------------------------------------------------------
 
 const PROFILE_ID =
-  /^(?:default|(?:simplefin|[a-z]{2})\/[a-z0-9]+(?:-[a-z0-9]+)*)$/;
+  /^(?:default|(?:simplefin|lunchflow|[a-z]{2})\/[a-z0-9]+(?:-[a-z0-9]+)*)$/;
+
+function isCountrylessSource(source: string): boolean {
+  return source === "simplefin" || source === "lunchflow";
+}
 const COUNTRY = /^[A-Z]{2}$/;
 const INSTITUTION_NAME = /^[\p{L}\p{N}][\p{L}\p{N} .,&'()/-]*$/u;
 const INSTITUTION_NAME_MAX_LENGTH = 100;
@@ -332,19 +337,22 @@ function validateInstitution(
 ): NonNullable<BankSyncProfile["institution"]> {
   const institution = expectDict(value, origin, "institution");
   expectOnly(institution, ["country", "names"], origin, "institution");
-  if (source === "simplefin" && institution.country !== undefined) {
-    fail(origin, "institution.country", "must be omitted for SimpleFIN");
+  if (isCountrylessSource(source) && institution.country !== undefined) {
+    fail(
+      origin,
+      "institution.country",
+      "must be omitted for countryless providers",
+    );
   }
-  const country =
-    source === "simplefin"
-      ? ""
-      : expectString(
-          institution.country,
-          COUNTRY,
-          origin,
-          "institution.country",
-          "an upper-case ISO 3166-1 alpha-2 country code",
-        );
+  const country = isCountrylessSource(source)
+    ? ""
+    : expectString(
+        institution.country,
+        COUNTRY,
+        origin,
+        "institution.country",
+        "an upper-case ISO 3166-1 alpha-2 country code",
+      );
   const names = institution.names;
   if (
     !Array.isArray(names) ||
@@ -624,8 +632,9 @@ export function validateBankSyncProfile(
       origin,
       source as BankSyncProviderName,
     );
-    const prefix =
-      source === "simplefin" ? "simplefin" : institution.country.toLowerCase();
+    const prefix = isCountrylessSource(source as BankSyncProviderName)
+      ? (source as BankSyncProviderName)
+      : institution.country.toLowerCase();
     if (!id.startsWith(`${prefix}/`)) {
       fail(
         origin,
@@ -662,6 +671,7 @@ export interface ProfileFile {
 const BUILT_IN_FILES: readonly ProfileFile[] = [
   { origin: "pl/pko-bp.json", raw: pkoBpProfileFile },
   { origin: "simplefin/default.json", raw: simplefinDefaultProfileFile },
+  { origin: "lunchflow/default.json", raw: lunchflowDefaultProfileFile },
 ];
 
 const DEFAULT_FILE: ProfileFile = {
@@ -688,7 +698,7 @@ const institutionKey = (
   country: string,
   name: string,
 ): string =>
-  `${source}|${source === "simplefin" ? "" : country.trim().toUpperCase()}|${normalizeInstitutionName(name)}`;
+  `${source}|${isCountrylessSource(source) ? "" : country.trim().toUpperCase()}|${normalizeInstitutionName(name)}`;
 
 /**
  * Validate a default file and a list of built-in files and index them. Throws a

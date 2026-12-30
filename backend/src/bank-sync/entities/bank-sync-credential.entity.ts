@@ -25,7 +25,7 @@ import type { BankSyncProviderName } from "../bank-sync.constants";
 @Unique("uq_bank_sync_credentials_id_user", ["id", "userId"])
 @Check(
   "ck_bank_sync_credentials_shape",
-  "(provider = 'enable_banking' AND application_id IS NOT NULL AND private_key_enc IS NOT NULL AND access_url_enc IS NULL) OR (provider = 'simplefin' AND application_id IS NULL AND private_key_enc IS NULL AND access_url_enc IS NOT NULL)",
+  "(provider = 'enable_banking' AND application_id IS NOT NULL AND private_key_enc IS NOT NULL AND access_url_enc IS NULL AND api_key_enc IS NULL) OR (provider = 'simplefin' AND application_id IS NULL AND private_key_enc IS NULL AND access_url_enc IS NOT NULL AND api_key_enc IS NULL) OR (provider = 'lunchflow' AND application_id IS NULL AND private_key_enc IS NULL AND access_url_enc IS NULL AND api_key_enc IS NOT NULL)",
 )
 @Unique("uq_bank_sync_credentials_user_provider", ["userId", "provider"])
 export class BankSyncCredential {
@@ -57,6 +57,10 @@ export class BankSyncCredential {
   /** Encrypted SimpleFIN Access URL; never returned or exported. */
   @Column({ type: "text", name: "access_url_enc", nullable: true })
   accessUrlEnc: string | null;
+
+  /** Encrypted Lunch Flow Personal REST API key; never returned or exported. */
+  @Column({ type: "text", name: "api_key_enc", nullable: true })
+  apiKeyEnc: string | null;
 
   @CreateDateColumn({ type: "timestamptz", name: "created_at" })
   createdAt: Date;

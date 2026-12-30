@@ -1,4 +1,5 @@
 import { SimplefinCredentialsService } from "./simplefin-credentials.service";
+import { LunchflowCredentialsService } from "./lunchflow-credentials.service";
 import { BankSyncProviderQueryDto } from "./dto/bank-sync-provider-query.dto";
 import "reflect-metadata";
 import { PATH_METADATA, METHOD_METADATA } from "@nestjs/common/constants";
@@ -115,6 +116,13 @@ describe("BankSyncController", () => {
     expect(credentials.getStatus).not.toHaveBeenCalled();
   });
 
+  it("selects Lunch Flow status without asking the Enable Banking credential service", async () => {
+    await expect(
+      controller.getStatus(req(), { provider: "lunchflow" }),
+    ).resolves.toMatchObject({ provider: "lunchflow", credentialSet: false });
+    expect(credentials.getStatus).not.toHaveBeenCalled();
+  });
+
   it("keeps Enable Banking as the omitted-provider default", async () => {
     await controller.getStatus(req());
     expect(credentials.getStatus).toHaveBeenCalledWith(USER_ID);
@@ -149,6 +157,15 @@ describe("BankSyncController", () => {
           useValue: {
             status: jest.fn().mockResolvedValue({
               provider: "simplefin",
+              credentialSet: false,
+            }),
+          },
+        },
+        {
+          provide: LunchflowCredentialsService,
+          useValue: {
+            status: jest.fn().mockResolvedValue({
+              provider: "lunchflow",
               credentialSet: false,
             }),
           },

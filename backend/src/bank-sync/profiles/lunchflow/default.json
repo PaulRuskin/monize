@@ -1,0 +1,63 @@
+{
+  "id": "lunchflow/default",
+  "version": 1,
+  "source": "lunchflow",
+  "operation": {
+    "location": ["bank_transaction_code"]
+  },
+  "types": [],
+  "notes": [
+    {
+      "id": "accountAccess",
+      "severity": "info",
+      "text": {
+        "en": "Lunch Flow disables bank accounts by default on a new REST API destination. Enable Account Access for each account in Lunch Flow, then refresh accounts here.",
+        "en-US": "Lunch Flow disables bank accounts by default on a new REST API destination. Enable Account Access for each account in Lunch Flow, then refresh accounts here.",
+        "en-CA": "Lunch Flow disables bank accounts by default on a new REST API destination. Enable Account Access for each account in Lunch Flow, then refresh accounts here.",
+        "fr": "Lunch Flow désactive les comptes bancaires par défaut pour une nouvelle destination API REST. Activez l’accès aux comptes dans Lunch Flow, puis actualisez les comptes ici.",
+        "fr-CA": "Lunch Flow désactive les comptes bancaires par défaut pour une nouvelle destination API REST. Activez l’accès aux comptes dans Lunch Flow, puis actualisez les comptes ici.",
+        "es": "Lunch Flow desactiva las cuentas bancarias de forma predeterminada en un nuevo destino de API REST. Active el acceso a cada cuenta en Lunch Flow y vuelva a actualizar las cuentas aquí.",
+        "es-ES": "Lunch Flow desactiva las cuentas bancarias de forma predeterminada en un nuevo destino de API REST. Active el acceso a cada cuenta en Lunch Flow y vuelva a actualizar las cuentas aquí."
+      }
+    },
+    {
+      "id": "pendingRows",
+      "severity": "info",
+      "text": {
+        "en": "Pending transactions wait until the bank posts them before they can be imported.",
+        "en-US": "Pending transactions wait until the bank posts them before they can be imported.",
+        "en-CA": "Pending transactions wait until the bank posts them before they can be imported.",
+        "fr": "Les transactions en attente peuvent être importées seulement après leur comptabilisation par la banque.",
+        "fr-CA": "Les transactions en attente peuvent être importées seulement après leur comptabilisation par la banque.",
+        "es": "Las transacciones pendientes solo pueden importarse cuando el banco las haya contabilizado.",
+        "es-ES": "Las transacciones pendientes solo pueden importarse cuando el banco las haya contabilizado."
+      }
+    },
+    {
+      "id": "operationTypes",
+      "severity": "info",
+      "text": {
+        "en": "Lunch Flow provides no bank operation code, so imports do not receive operation-type tags.",
+        "en-US": "Lunch Flow provides no bank operation code, so imports do not receive operation-type tags.",
+        "en-CA": "Lunch Flow provides no bank operation code, so imports do not receive operation-type tags.",
+        "fr": "Lunch Flow ne fournit aucun code d’opération bancaire, les importations ne reçoivent donc pas d’étiquette de type d’opération.",
+        "fr-CA": "Lunch Flow ne fournit aucun code d’opération bancaire, les importations ne reçoivent donc pas d’étiquette de type d’opération.",
+        "es": "Lunch Flow no proporciona un código de operación bancaria, por lo que las importaciones no reciben etiquetas de tipo de operación.",
+        "es-ES": "Lunch Flow no proporciona un código de operación bancaria, por lo que las importaciones no reciben etiquetas de tipo de operación."
+      }
+    },
+    {
+      "id": "manualAccountLinking",
+      "severity": "warning",
+      "text": {
+        "en": "Lunch Flow does not report account numbers or account types for automatic matching. Link accounts manually and verify their type; currency checks still apply.",
+        "en-US": "Lunch Flow does not report account numbers or account types for automatic matching. Link accounts manually and verify their type; currency checks still apply.",
+        "en-CA": "Lunch Flow does not report account numbers or account types for automatic matching. Link accounts manually and verify their type; currency checks still apply.",
+        "fr": "Lunch Flow ne fournit pas de numéro ni de type de compte pour l’association automatique. Associez les comptes manuellement et vérifiez leur type; les vérifications de devise restent actives.",
+        "fr-CA": "Lunch Flow ne fournit pas de numéro ni de type de compte pour l’association automatique. Associez les comptes manuellement et vérifiez leur type; les vérifications de devise restent actives.",
+        "es": "Lunch Flow no informa números ni tipos de cuenta para la vinculación automática. Vincule las cuentas manualmente y compruebe su tipo; las comprobaciones de divisa siguen activas.",
+        "es-ES": "Lunch Flow no informa números ni tipos de cuenta para la vinculación automática. Vincule las cuentas manualmente y compruebe su tipo; las comprobaciones de divisa siguen activas."
+      }
+    }
+  ]
+}

@@ -59,6 +59,10 @@ import {
   SimplefinCredentialsService,
   type SimplefinCredentialStatus,
 } from "./simplefin-credentials.service";
+import {
+  LunchflowCredentialsService,
+  type LunchflowCredentialStatus,
+} from "./lunchflow-credentials.service";
 import { BankSyncProviderQueryDto } from "./dto/bank-sync-provider-query.dto";
 import { psuContextOf } from "./psu-context.util";
 import { selectionOf } from "./bank-sync-selection";
@@ -84,6 +88,7 @@ export class BankSyncController {
     private readonly connections: BankSyncConnectionsService,
     private readonly bankSync: BankSyncService,
     private readonly simplefinCredentials: SimplefinCredentialsService,
+    private readonly lunchflowCredentials: LunchflowCredentialsService,
     private readonly schedule: BankSyncScheduleService,
   ) {}
 
@@ -94,10 +99,16 @@ export class BankSyncController {
   getStatus(
     @Request() req: AuthedRequest,
     @Query() query?: BankSyncProviderQueryDto,
-  ): Promise<BankSyncStatusView | SimplefinCredentialStatus> {
-    return query?.provider === "simplefin"
-      ? this.simplefinCredentials.status(req.user.id)
-      : this.credentials.getStatus(req.user.id);
+  ): Promise<
+    BankSyncStatusView | SimplefinCredentialStatus | LunchflowCredentialStatus
+  > {
+    if (query?.provider === "simplefin") {
+      return this.simplefinCredentials.status(req.user.id);
+    }
+    if (query?.provider === "lunchflow") {
+      return this.lunchflowCredentials.status(req.user.id);
+    }
+    return this.credentials.getStatus(req.user.id);
   }
 
   @Put("credentials")

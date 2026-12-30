@@ -25,8 +25,16 @@ export interface SimplefinCredentials {
   accessUrl: string;
 }
 
+export interface LunchflowCredentials {
+  provider: "lunchflow";
+  credentialId: string;
+  apiKey: string;
+}
+
 export type BankSyncCredentials =
-  EnableBankingCredentials | SimplefinCredentials;
+  | EnableBankingCredentials
+  | SimplefinCredentials
+  | LunchflowCredentials;
 
 /** A bank the provider can connect to. */
 export interface BankInstitution {

@@ -36,6 +36,7 @@ const GUARDED_DIRS = [
   "securities",
   "payees/lookup/google-places",
   "bank-sync/providers/enable-banking",
+  "bank-sync/providers/lunchflow",
   "currencies",
   // Every bond request (NBP, GUS and the series fetch of obligacjeskarbowe.pl)
   // is made in `SeriesHttp.gated` (`bonds/series-http.ts`); the benchmark refresh

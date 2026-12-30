@@ -2089,6 +2089,34 @@
       "stopped": "Syncing stopped",
       "resume": "Resume syncing",
       "lastKnownConnected": "SimpleFIN was connected at the last successful check."
+    },
+    "lunchflow": {
+      "title": "Lunch Flow",
+      "description": "Create a REST API destination in <dashboard>Lunch Flow</dashboard>, enable Account Access for the accounts you want to sync, and paste your API key here. Access is read-only.",
+      "apiKey": "REST API key",
+      "connect": "Connect Lunch Flow",
+      "connected": "Lunch Flow is connected.",
+      "lastKnownConnected": "Lunch Flow was connected at the last successful check.",
+      "savedDiscoveryFailed": "Connected, but account discovery needs attention. Refresh accounts to try again.",
+      "reviewNeeded": "Accounts refreshed. Review the notices below.",
+      "refresh": "Refresh accounts",
+      "failed": "Could not complete the Lunch Flow request.",
+      "loadFailed": "Could not load Lunch Flow status.",
+      "encryptionRequired": "Ask an administrator to configure encryption before connecting Lunch Flow.",
+      "remove": "Remove Lunch Flow from Monize",
+      "removeTitle": "Remove Lunch Flow access for all institutions?",
+      "removeBody": "This disables all Lunch Flow syncing in Monize and preserves your history. Delete the REST API destination in Lunch Flow to revoke remote access.",
+      "replaceTitle": "Replace Lunch Flow API key?",
+      "replaceBody": "This replaces the stored Lunch Flow API key for all institutions. Existing account mappings stay when account IDs match.",
+      "errors": {
+        "unauthorized": "Lunch Flow rejected the API key. Reconnect with a valid REST API key.",
+        "payment_required": "Check your Lunch Flow subscription.",
+        "rate_limited": "Lunch Flow rate limit reached. Wait before refreshing.",
+        "no_accounts": "No accounts were returned. Enable Account Access on your REST API destination in Lunch Flow, then refresh.",
+        "partial_data": "Some account balances could not be fetched. Refresh accounts to try again.",
+        "invalid_response": "Lunch Flow returned an unexpected response. Try again later.",
+        "unavailable": "Lunch Flow did not answer. Try again later."
+      }
     }
   },
   "documents": {
