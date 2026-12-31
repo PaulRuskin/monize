@@ -326,6 +326,7 @@ type AccountSubmitData = Omit<
   prepaymentMode?: PrepaymentMode | null;
   paymentMatching?: PaymentMatching;
   loanFees?: LoanFeeInput[];
+  ownerships?: AccountOwnershipInput[];
 };
 
 /** The cash ledger's own fields as the form loads them from the stored row. */
