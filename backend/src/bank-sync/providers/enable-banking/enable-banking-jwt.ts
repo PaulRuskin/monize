@@ -53,7 +53,10 @@ export function signEnableBankingJwt(
   credentials: BankSyncCredentials,
   nowMs: number = Date.now(),
 ): string {
-  if (credentials.provider === "simplefin")
+  if (
+    credentials.provider !== undefined &&
+    credentials.provider !== "enable_banking"
+  )
     throw new BankSyncProviderError(
       "bad_request",
       "These credentials are not for Enable Banking.",

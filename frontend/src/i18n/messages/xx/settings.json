@@ -2089,6 +2089,34 @@
       "stopped": "[XX-Syncing stopped-XX]",
       "resume": "[XX-Resume syncing-XX]",
       "lastKnownConnected": "[XX-SimpleFIN was connected at the last successful check.-XX]"
+    },
+    "lunchflow": {
+      "title": "[XX-Lunch Flow-XX]",
+      "description": "[XX-Create a REST API destination in <dashboard>Lunch Flow</dashboard>, enable Account Access for the accounts you want to sync, and paste your API key here. Access is read-only.-XX]",
+      "apiKey": "[XX-REST API key-XX]",
+      "connect": "[XX-Connect Lunch Flow-XX]",
+      "connected": "[XX-Lunch Flow is connected.-XX]",
+      "lastKnownConnected": "[XX-Lunch Flow was connected at the last successful check.-XX]",
+      "savedDiscoveryFailed": "[XX-Connected, but account discovery needs attention. Refresh accounts to try again.-XX]",
+      "reviewNeeded": "[XX-Accounts refreshed. Review the notices below.-XX]",
+      "refresh": "[XX-Refresh accounts-XX]",
+      "failed": "[XX-Could not complete the Lunch Flow request.-XX]",
+      "loadFailed": "[XX-Could not load Lunch Flow status.-XX]",
+      "encryptionRequired": "[XX-Ask an administrator to configure encryption before connecting Lunch Flow.-XX]",
+      "remove": "[XX-Remove Lunch Flow from Monize-XX]",
+      "removeTitle": "[XX-Remove Lunch Flow access for all institutions?-XX]",
+      "removeBody": "[XX-This disables all Lunch Flow syncing in Monize and preserves your history. Delete the REST API destination in Lunch Flow to revoke remote access.-XX]",
+      "replaceTitle": "[XX-Replace Lunch Flow API key?-XX]",
+      "replaceBody": "[XX-This replaces the stored Lunch Flow API key for all institutions. Existing account mappings stay when account IDs match.-XX]",
+      "errors": {
+        "unauthorized": "[XX-Lunch Flow rejected the API key. Reconnect with a valid REST API key.-XX]",
+        "payment_required": "[XX-Check your Lunch Flow subscription.-XX]",
+        "rate_limited": "[XX-Lunch Flow rate limit reached. Wait before refreshing.-XX]",
+        "no_accounts": "[XX-No accounts were returned. Enable Account Access on your REST API destination in Lunch Flow, then refresh.-XX]",
+        "partial_data": "[XX-Some account balances could not be fetched. Refresh accounts to try again.-XX]",
+        "invalid_response": "[XX-Lunch Flow returned an unexpected response. Try again later.-XX]",
+        "unavailable": "[XX-Lunch Flow did not answer. Try again later.-XX]"
+      }
     }
   },
   "documents": {

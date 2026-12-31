@@ -31,6 +31,7 @@ export const TRACKED_PROVIDERS = {
   google_places: "Google Places",
   enable_banking: "Enable Banking",
   simplefin: "SimpleFIN Bridge",
+  lunchflow: "Lunch Flow",
   frankfurter_v2: "Frankfurter",
   nbp: "Narodowy Bank Polski",
   gus: "Główny Urząd Statystyczny",

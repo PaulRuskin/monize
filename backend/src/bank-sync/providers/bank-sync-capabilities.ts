@@ -1,7 +1,7 @@
 import type { BankSyncProviderName } from "../bank-sync.constants";
 
 export interface BankSyncProviderCapabilities {
-  setupFlow: "bank_redirect" | "setup_token";
+  setupFlow: "bank_redirect" | "setup_token" | "api_key";
   hasConsentExpiry: boolean;
   supportsRemoteSessionRevocation: boolean;
 }
@@ -15,6 +15,11 @@ export const BANK_SYNC_PROVIDER_CAPABILITIES: Readonly<
   },
   simplefin: {
     setupFlow: "setup_token",
+    hasConsentExpiry: false,
+    supportsRemoteSessionRevocation: false,
+  },
+  lunchflow: {
+    setupFlow: "api_key",
     hasConsentExpiry: false,
     supportsRemoteSessionRevocation: false,
   },

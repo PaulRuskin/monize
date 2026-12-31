@@ -3607,15 +3607,16 @@ CREATE TABLE bank_sync_credentials (
     application_id VARCHAR(100),
     private_key_enc TEXT,
     access_url_enc TEXT,
+    api_key_enc TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT ck_bank_sync_credentials_provider
-      CHECK (provider IN ('enable_banking', 'simplefin')),
+      CHECK (provider IN ('enable_banking', 'simplefin', 'lunchflow')),
     CONSTRAINT uq_bank_sync_credentials_user_provider
       UNIQUE (user_id, provider),
     CONSTRAINT uq_bank_sync_credentials_id_user
       UNIQUE (id, user_id),
-    CONSTRAINT ck_bank_sync_credentials_shape CHECK ((provider = 'enable_banking' AND application_id IS NOT NULL AND private_key_enc IS NOT NULL AND access_url_enc IS NULL) OR (provider = 'simplefin' AND application_id IS NULL AND private_key_enc IS NULL AND access_url_enc IS NOT NULL))
+    CONSTRAINT ck_bank_sync_credentials_shape CHECK ((provider = 'enable_banking' AND application_id IS NOT NULL AND private_key_enc IS NOT NULL AND access_url_enc IS NULL AND api_key_enc IS NULL) OR (provider = 'simplefin' AND application_id IS NULL AND private_key_enc IS NULL AND access_url_enc IS NOT NULL AND api_key_enc IS NULL) OR (provider = 'lunchflow' AND application_id IS NULL AND private_key_enc IS NULL AND access_url_enc IS NULL AND api_key_enc IS NOT NULL))
 );
 
 CREATE TABLE bank_sync_provider_requests (
@@ -3680,7 +3681,7 @@ CREATE TABLE bank_sync_connections (
     -- 20261002074622_bank_sync_exceptions_and_operation_tags.sql.
     tag_operation_type BOOLEAN NOT NULL DEFAULT true,
     CONSTRAINT ck_bank_sync_connections_provider
-      CHECK (provider IN ('enable_banking', 'simplefin')),
+      CHECK (provider IN ('enable_banking', 'simplefin', 'lunchflow')),
     CONSTRAINT ck_bank_sync_connections_psu_type
       CHECK (psu_type IN ('personal', 'business')),
     CONSTRAINT ck_bank_sync_connections_status

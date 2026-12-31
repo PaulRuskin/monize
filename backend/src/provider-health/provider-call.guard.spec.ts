@@ -36,6 +36,7 @@ const GUARDED_DIRS = [
   "securities",
   "payees/lookup/google-places",
   "bank-sync/providers/enable-banking",
+  "bank-sync/providers/lunchflow",
   "currencies",
   // Every bond request (NBP, GUS and the series fetch of obligacjeskarbowe.pl)
   // is made in `SeriesHttp.gated` (`bonds/series-http.ts`); the benchmark refresh
@@ -84,6 +85,7 @@ describe("outbound provider calls are answerable to the breaker", () => {
     );
     expect(callers.map((file) => file.path).sort()).toEqual([
       "bank-sync/providers/enable-banking/enable-banking.client.ts",
+      "bank-sync/providers/lunchflow/lunchflow.client.ts",
       "bonds/series-http.ts",
       "currencies/providers/frankfurter-v2-fx.provider.ts",
       "payees/lookup/google-places/google-places.client.ts",

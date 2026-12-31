@@ -21,7 +21,11 @@ import { FIAT_MONEY_DECIMALS } from "../common/round.util";
 export const BANK_SYNC_MONEY_DECIMALS = FIAT_MONEY_DECIMALS;
 
 /** The aggregators Monize can talk to; `enable_banking` is the first. */
-export const BANK_SYNC_PROVIDERS = ["enable_banking", "simplefin"] as const;
+export const BANK_SYNC_PROVIDERS = [
+  "enable_banking",
+  "simplefin",
+  "lunchflow",
+] as const;
 export type BankSyncProviderName = (typeof BANK_SYNC_PROVIDERS)[number];
 
 /**

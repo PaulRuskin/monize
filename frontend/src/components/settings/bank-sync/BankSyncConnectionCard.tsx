@@ -66,7 +66,8 @@ export function BankSyncConnectionCard({
   onChanged,
 }: BankSyncConnectionCardProps) {
   const t = useTranslations("settings.bankSync.connection");
-  const simplefin = connection.provider === "simplefin";
+  const simplefin =
+    connection.provider === "simplefin" || connection.provider === "lunchflow";
   const sf = useTranslations("settings.bankSync.simplefin");
   const tConnect = useTranslations("settings.bankSync.connect");
   const tSync = useTranslations("settings.bankSync.sync");

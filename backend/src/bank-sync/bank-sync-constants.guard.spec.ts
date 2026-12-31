@@ -34,6 +34,12 @@ const SIMPLEFIN_MIGRATION_FILES = readdirSync(
 const SIMPLEFIN_MIGRATION = SIMPLEFIN_MIGRATION_FILES.map((name) =>
   readFileSync(join(DATABASE, "migrations", name), "utf8"),
 ).join("\n");
+const LUNCHFLOW_MIGRATION_FILES = readdirSync(
+  join(DATABASE, "migrations"),
+).filter((name) => name.endsWith("_lunchflow_provider_credentials.sql"));
+const LUNCHFLOW_MIGRATION = LUNCHFLOW_MIGRATION_FILES.map((name) =>
+  readFileSync(join(DATABASE, "migrations", name), "utf8"),
+).join("\n");
 const MIGRATION = MIGRATION_FILE.map((name) =>
   readFileSync(join(DATABASE, "migrations", name), "utf8"),
 ).join("\n");
@@ -65,7 +71,7 @@ describe("bank-sync constants match the database CHECK constraints", () => {
     expect(MIGRATION_FILE).toHaveLength(1);
   });
 
-  it("the SimpleFIN upgrade widens both provider constraints to the current list", () => {
+  it("the SimpleFIN upgrade widens both provider constraints to its schema generation", () => {
     expect(SIMPLEFIN_MIGRATION_FILES).toHaveLength(1);
     for (const table of ["bank_sync_credentials", "bank_sync_connections"]) {
       const match = new RegExp(
@@ -75,6 +81,26 @@ describe("bank-sync constants match the database CHECK constraints", () => {
           table +
           "_provider CHECK \\(provider IN \\(([^)]*)\\)\\)",
       ).exec(SIMPLEFIN_MIGRATION);
+      expect(match).not.toBeNull();
+      expect(
+        match![1]
+          .split(",")
+          .map((value) => value.trim().replace(/^'|'$/g, ""))
+          .sort(),
+      ).toEqual(["enable_banking", "simplefin"]);
+    }
+  });
+
+  it("the Lunch Flow upgrade widens both provider constraints to the current list", () => {
+    expect(LUNCHFLOW_MIGRATION_FILES).toHaveLength(1);
+    for (const table of ["bank_sync_credentials", "bank_sync_connections"]) {
+      const match = new RegExp(
+        "ALTER TABLE " +
+          table +
+          " ADD CONSTRAINT ck_" +
+          table +
+          "_provider CHECK \\(provider IN \\(([^)]*)\\)\\)",
+      ).exec(LUNCHFLOW_MIGRATION);
       expect(match).not.toBeNull();
       expect(
         match![1]

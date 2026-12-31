@@ -288,7 +288,7 @@ function classify(row: BankTransaction, ctx: BankImportContext): Classified {
     draft: {
       providerKey:
         typeof row.externalKey === "string" &&
-        /^simplefin:v1:[a-f0-9]{64}$/.test(row.externalKey)
+        /^(?:simplefin|lunchflow):v1:[a-f0-9]{64}$/.test(row.externalKey)
           ? row.externalKey
           : null,
       transactionDate,

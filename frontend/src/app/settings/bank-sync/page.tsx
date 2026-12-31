@@ -1,6 +1,7 @@
 "use client";
 
 import { Select } from "@/components/ui/Select";
+import { LunchflowSettingsCard } from "@/components/settings/bank-sync/LunchflowSettingsCard";
 import { SimplefinSettingsCard } from "@/components/settings/bank-sync/SimplefinSettingsCard";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -56,9 +57,12 @@ function defaultProvider(connections: Loaded<ConnectionsData>): string {
           account.accountId !== null && openAccountIds.has(account.accountId),
       ),
   );
-  return liveConnections.length > 0 &&
-    liveConnections.every((connection) => connection.provider === "simplefin")
-    ? "simplefin"
+  if (liveConnections.length === 0) return "enable_banking";
+  const firstProvider = liveConnections[0].provider;
+  return liveConnections.every(
+    (connection) => connection.provider === firstProvider,
+  )
+    ? firstProvider
     : "enable_banking";
 }
 
@@ -175,12 +179,20 @@ function BankSyncSettingsContent() {
             options={[
               { value: "enable_banking", label: t("simplefin.enableBanking") },
               { value: "simplefin", label: t("simplefin.title") },
+              { value: "lunchflow", label: t("lunchflow.title") },
             ]}
           />
         </div>
         {provider === "simplefin" && (
           <SimplefinSettingsCard
             key="simplefin"
+            disabled={isDemoMode}
+            onChanged={reloadConnections}
+          />
+        )}
+        {provider === "lunchflow" && (
+          <LunchflowSettingsCard
+            key="lunchflow"
             disabled={isDemoMode}
             onChanged={reloadConnections}
           />

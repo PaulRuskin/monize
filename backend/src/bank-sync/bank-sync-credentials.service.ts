@@ -24,6 +24,7 @@ import type {
 import type {
   BankSyncCredentials,
   EnableBankingCredentials,
+  LunchflowCredentials,
   SimplefinCredentials,
 } from "./providers/bank-sync-provider.interface";
 import { isBankSyncProviderError } from "./providers/bank-sync-provider.errors";
@@ -199,6 +200,10 @@ export class BankSyncCredentialsService {
   ): Promise<SimplefinCredentials>;
   async resolveCredentials(
     userId: string,
+    provider: "lunchflow",
+  ): Promise<LunchflowCredentials>;
+  async resolveCredentials(
+    userId: string,
     provider: BankSyncProviderName,
   ): Promise<BankSyncCredentials>;
   async resolveCredentials(
@@ -215,16 +220,24 @@ export class BankSyncCredentialsService {
         tr(
           provider === "simplefin"
             ? "errors.bankSync.simplefinCredentialsMissing"
-            : "errors.bankSync.credentialsRequired",
+            : provider === "lunchflow"
+              ? "errors.bankSync.lunchflowCredentialsMissing"
+              : "errors.bankSync.credentialsRequired",
           provider === "simplefin"
             ? "Connect SimpleFIN before syncing accounts."
-            : "Enter your provider application id and private key in the bank sync settings first.",
+            : provider === "lunchflow"
+              ? "Connect Lunch Flow before syncing accounts."
+              : "Enter your provider application id and private key in the bank sync settings first.",
         ),
       );
     }
     try {
       const ciphertext =
-        provider === "simplefin" ? row.accessUrlEnc : row.privateKeyEnc;
+        provider === "simplefin"
+          ? row.accessUrlEnc
+          : provider === "lunchflow"
+            ? row.apiKeyEnc
+            : row.privateKeyEnc;
       if (!ciphertext)
         throw new Error("Missing encrypted provider credentials");
       const plaintext = this.encryption.decrypt(ciphertext);
@@ -234,6 +247,13 @@ export class BankSyncCredentialsService {
           provider: "simplefin",
           credentialId: row.id,
           accessUrl: plaintext,
+        };
+      }
+      if (provider === "lunchflow") {
+        return {
+          provider: "lunchflow",
+          credentialId: row.id,
+          apiKey: plaintext,
         };
       }
       if (row.applicationId === null)
@@ -248,10 +268,14 @@ export class BankSyncCredentialsService {
         tr(
           provider === "simplefin"
             ? "errors.bankSync.simplefinCredentialsUnreadable"
-            : "errors.bankSync.credentialsUnreadable",
+            : provider === "lunchflow"
+              ? "errors.bankSync.lunchflowCredentialsUnreadable"
+              : "errors.bankSync.credentialsUnreadable",
           provider === "simplefin"
             ? "The stored SimpleFIN credentials cannot be read. Reconnect using a new setup token from SimpleFIN Bridge."
-            : "The stored private key can no longer be read on this server. Enter the application id and the private key again.",
+            : provider === "lunchflow"
+              ? "The stored Lunch Flow API key cannot be read. Reconnect by pasting your REST API key from Lunch Flow."
+              : "The stored private key can no longer be read on this server. Enter the application id and the private key again.",
         ),
       );
     }

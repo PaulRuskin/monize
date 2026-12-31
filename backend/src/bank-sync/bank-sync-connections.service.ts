@@ -516,7 +516,7 @@ export class BankSyncConnectionsService {
               SET auto_sync = COALESCE($3, auto_sync),
                   notify_success = COALESCE($4, notify_success),
                   tag_operation_type = COALESCE($5, tag_operation_type),
-                  status = CASE WHEN $6::boolean AND provider='simplefin' AND status='revoked' THEN 'active' ELSE status END
+                  status = CASE WHEN $6::boolean AND provider IN ('simplefin', 'lunchflow') AND status='revoked' THEN 'active' ELSE status END
             WHERE id = $1 AND user_id = $2
         RETURNING id`,
           [
@@ -547,7 +547,7 @@ export class BankSyncConnectionsService {
     );
     if (!row) throw this.connectionNotFound(connectionId);
 
-    if (row.provider === "simplefin") {
+    if (row.provider === "simplefin" || row.provider === "lunchflow") {
       await withScopedDb(this.dataSource, async (m) => {
         await m
           .getRepository(BankSyncConnection)
