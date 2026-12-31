@@ -29,6 +29,7 @@ import {
 } from '@/components/reports/ReportCategoryGroupControls';
 import { useReportCategoryGroups } from '@/hooks/useReportCategoryGroups';
 import { ReportAccountMultiSelect } from '@/components/reports/ReportAccountMultiSelect';
+import { ReportOwnerSelect } from '@/components/reports/ReportOwnerSelect';
 import { TaggedFundsControls } from '@/components/reports/TaggedFundsControls';
 import { TaggedFundsStrip, type FundsFigure } from '@/components/reports/TaggedFundsStrip';
 import { useReportAccountScope, nonInvestmentAccounts } from '@/hooks/useReportAccountScope';
@@ -185,6 +186,7 @@ export function SpendingByCategoryReport() {
   const tagFilter = fundsFilter.active
     ? { tagKey: fundsFilter.tagKey, tagValue: fundsFilter.tagValue }
     : {};
+  const [selectedOwnerId, setSelectedOwnerId] = useReportState<string>('owner', '');
 
   const { data: response, isLoading, error, reload } = useReportData(
     () =>
@@ -193,12 +195,13 @@ export function SpendingByCategoryReport() {
             startDate: rangeStart || undefined,
             endDate: rangeEnd,
             ...(selectedAccountIds.length > 0 ? { accountIds: selectedAccountIds } : {}),
+            ...(selectedOwnerId ? { ownerIds: selectedOwnerId } : {}),
             ...tagFilter,
             ...(groupIds.length > 0 ? { categoryGroupIds: groupIds } : {}),
             ...(byGroup ? { groupBy: 'categoryGroup' as const } : {}),
           })
         : Promise.resolve(null),
-    [isValid, rangeStart, rangeEnd, accountIdsKey, fundsFilter.active, fundsFilter.tagKey, fundsFilter.tagValue, groupIdsKey, byGroup],
+    [isValid, rangeStart, rangeEnd, accountIdsKey, selectedOwnerId, fundsFilter.active, fundsFilter.tagKey, fundsFilter.tagValue, groupIdsKey, byGroup],
   );
 
   // A group row drills into the register by its member categories, which is
@@ -410,12 +413,18 @@ export function SpendingByCategoryReport() {
       <div className={`${CARD_CLASS} p-4`}>
         <ReportToolbar
           account={
-            <ReportAccountMultiSelect
-              accounts={scope.offeredAccounts}
-              value={selectedAccountIds}
-              onChange={scope.setSelectedAccountIds}
-              filter={nonInvestmentAccounts}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <ReportOwnerSelect
+                value={selectedOwnerId}
+                onChange={setSelectedOwnerId}
+              />
+              <ReportAccountMultiSelect
+                accounts={scope.offeredAccounts}
+                value={selectedAccountIds}
+                onChange={scope.setSelectedAccountIds}
+                filter={nonInvestmentAccounts}
+              />
+            </div>
           }
           dateRange={
             <DateRangeSelector

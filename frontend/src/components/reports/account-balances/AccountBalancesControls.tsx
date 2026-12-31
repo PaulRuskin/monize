@@ -19,12 +19,16 @@ import {
   type StatusFilter,
 } from './grouping';
 import { CARD_CLASS } from '@/components/ui/Card';
+import { UNASSIGNED_OWNER_ID, type Owner } from '@/types/owner';
 
 export type ViewMode = 'table' | 'chart';
 
 interface Props {
   asOfDate: string;
   onAsOfDateChange: (date: string) => void;
+  owners?: Owner[];
+  selectedOwnerId?: string;
+  onSelectedOwnerIdChange?: (ownerId: string) => void;
   filters: AccountBalanceFilters;
   onFiltersChange: (filters: AccountBalanceFilters) => void;
   institutionOptions: MultiSelectOption[];
@@ -53,6 +57,9 @@ const SCOPES: BalanceScope[] = ['all', 'assets', 'liabilities'];
 export function AccountBalancesControls({
   asOfDate,
   onAsOfDateChange,
+  owners = [],
+  selectedOwnerId = '',
+  onSelectedOwnerIdChange,
   filters,
   onFiltersChange,
   institutionOptions,
@@ -104,6 +111,18 @@ export function AccountBalancesControls({
             onDateChange={onAsOfDateChange}
             data-testid="as-of-date"
           />
+          {owners.length > 0 && onSelectedOwnerIdChange && (
+            <Select
+              label={t('netWorth.ownerFilter')}
+              value={selectedOwnerId}
+              onChange={(e) => onSelectedOwnerIdChange(e.target.value)}
+              options={[
+                { value: '', label: t('netWorth.allOwners') },
+                ...owners.map((o) => ({ value: o.id, label: o.name })),
+                { value: UNASSIGNED_OWNER_ID, label: t('netWorth.unassigned') },
+              ]}
+            />
+          )}
         </div>
         {/* The view toggle and the export button are controls on a row of
             labelled fields, so from `sm` up they take the fields' height the

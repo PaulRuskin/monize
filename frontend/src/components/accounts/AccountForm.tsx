@@ -64,6 +64,12 @@ import {
 } from '@/lib/loan-fees';
 import type { LoanFeeInput } from '@/types/loan-fee';
 import { AssetFields } from './AssetFields';
+import {
+  AccountOwnershipEditor,
+  isOwnershipListValid,
+} from './AccountOwnershipEditor';
+import { ownersApi } from '@/lib/owners';
+import type { AccountOwnershipInput, Owner } from '@/types/owner';
 import { AccountExportModal } from './AccountExportModal';
 import { AccountFormDocuments } from './AccountFormDocuments';
 import type { StagedAttachment } from '@/types/attachment';
@@ -423,6 +429,29 @@ export function AccountForm({
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedAssetCategoryId, setSelectedAssetCategoryId] = useState<string>(account?.assetCategoryId || '');
+  const [owners, setOwners] = useState<Owner[]>([]);
+  const [ownerships, setOwnerships] = useState<AccountOwnershipInput[]>(() =>
+    (account?.ownerships ?? []).map((o) => ({
+      ownerId: o.ownerId,
+      sharePercent: o.sharePercent,
+    })),
+  );
+  const [ownershipsDirty, setOwnershipsDirty] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    ownersApi
+      .getAll()
+      .then((list) => {
+        if (!cancelled) setOwners(list);
+      })
+      .catch(() => {
+        // Ignore if owners endpoint unavailable in isolated tests
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [assetCategoryName, setAssetCategoryName] = useState<string>('');
   const [selectedInterestCategoryId, setSelectedInterestCategoryId] = useState<string>(account?.interestCategoryId || '');
   // A new mortgage's fees (docs/specs/mortgage-fees.md); the errors appear
@@ -655,13 +684,20 @@ export function AccountForm({
         } = payload;
         payload = withoutCash;
       }
+      if (ownershipsDirty || (!account && ownerships.length > 0)) {
+        if (!isOwnershipListValid(ownerships)) {
+          toast.error(t('ownership.mustSumTo100'));
+          return;
+        }
+        payload = { ...payload, ownerships };
+      }
       if (account && !dirtyFields.institutionId) {
         const { institutionId: _untouched, ...rest } = payload;
         return onSubmit(rest);
       }
       return onSubmit(payload);
     },
-    [account, cashHalf, dirtyFields.institutionId, onSubmit, loanFees, selectedInterestCategoryId],
+    [account, cashHalf, dirtyFields.institutionId, onSubmit, loanFees, selectedInterestCategoryId, ownerships, ownershipsDirty, t],
   );
 
   useFormSubmitRef(submitRef, handleSubmit, handleValidatedSubmit);
@@ -1574,6 +1610,17 @@ export function AccountForm({
         error={errors.description?.message}
         {...register('description')}
       />
+
+      {!isDelegateView && (
+        <AccountOwnershipEditor
+          owners={owners}
+          value={ownerships}
+          onChange={(next) => {
+            setOwnerships(next);
+            setOwnershipsDirty(true);
+          }}
+        />
+      )}
 
       {/* Favourite star toggle */}
       {cashHalf && (

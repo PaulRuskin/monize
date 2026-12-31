@@ -4,7 +4,10 @@ import {
   matchesIncomeExpenseSide,
   incomeExpensePostingScope,
 } from "../common/income-expense-posting";
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
+import { AccountOwnershipService } from "../owners/account-ownership.service";
+import type { ParsedOwnerFilter } from "../owners/owner-filter.util";
+import { buildOwnerWeightJoinSql } from "../owners/owner-weight-sql.util";
 import { categoryTypeIs } from "../categories/category-type.util";
 import { DataSource } from "typeorm";
 import { withScopedDb } from "../common/db/scoped-db";
@@ -107,6 +110,7 @@ export interface IncomeVsExpensesOptions {
    * and the realized fields of each period (issue #3076).
    */
   realizedSales?: readonly RealizedSale[];
+  ownerFilter?: ParsedOwnerFilter;
 }
 
 /** A ledger or postings row of the window query, by category when asked. */
@@ -147,6 +151,8 @@ export class IncomeReportsService {
   constructor(
     private dataSource: DataSource,
     private currencyService: ReportCurrencyService,
+    @Optional()
+    private readonly accountOwnershipService?: AccountOwnershipService,
   ) {}
 
   /**
@@ -157,22 +163,51 @@ export class IncomeReportsService {
     userId: string,
     startDate: string | undefined,
     endDate: string,
-    options: { accountIds?: string[] } = {},
+    options: { accountIds?: string[]; ownerFilter?: ParsedOwnerFilter } = {},
   ): Promise<IncomeBySourceResponse> {
-    const { accountIds } = options;
+    const { accountIds, ownerFilter } = options;
     const defaultCurrency =
       await this.currencyService.getDefaultCurrency(userId);
     // Every figure leaves rounded once at the reporting currency's places
     // (docs/specs/report-rounding-and-aggregation.md section 6).
     const places = await this.currencyService.getReportPlaces(defaultCurrency);
+    const ownerWeights =
+      ownerFilter && this.accountOwnershipService
+        ? await this.accountOwnershipService.resolveAccountWeights(
+            userId,
+            ownerFilter,
+          )
+        : undefined;
+
+    const params: unknown[] = [userId, endDate, defaultCurrency];
+    const ownerTx = buildOwnerWeightJoinSql(
+      ownerWeights,
+      "t.account_id",
+      params.length + 1,
+    );
+    params.push(...ownerTx.params);
+    const ownerPost = buildOwnerWeightJoinSql(
+      ownerWeights,
+      "p.account_id",
+      ownerWeights ? 4 : params.length + 1,
+    );
+    const weightedTxAmt =
+      ownerTx.weightExpr === "1"
+        ? "COALESCE(ts.amount, t.amount)"
+        : `(COALESCE(ts.amount, t.amount) * ${ownerTx.weightExpr})`;
+    const weightedPostAmt =
+      ownerPost.weightExpr === "1"
+        ? "p.amount"
+        : `(p.amount * ${ownerPost.weightExpr})`;
 
     let query = `
       SELECT
         COALESCE(ts.category_id, t.category_id) as category_id,
         t.currency_code,
         ${rateBasisColumnsSql("$3")},
-        SUM(COALESCE(ts.amount, t.amount)) as total
+        SUM(${weightedTxAmt}) as total
       FROM transactions t
+      ${ownerTx.joinSql}
       LEFT JOIN transaction_splits ts ON ts.transaction_id = t.id
       LEFT JOIN accounts a ON a.id = t.account_id
       INNER JOIN categories c ON c.id = COALESCE(ts.category_id, t.category_id)
@@ -187,18 +222,13 @@ export class IncomeReportsService {
         AND ${assetValueChangeExclusionSql("t", "ts")}
     `;
 
-    const params: (string | string[] | undefined)[] = [
-      userId,
-      endDate,
-      defaultCurrency,
-    ];
-
     const postingFilter: {
       -readonly [K in keyof PostingFilter]: PostingFilter[K];
     } = { user: "$1", to: "$2" };
     if (startDate) {
-      query += ` AND t.transaction_date >= $4`;
-      postingFilter.from = "$4";
+      const fromParam = `$${params.length + 1}`;
+      query += ` AND t.transaction_date >= ${fromParam}`;
+      postingFilter.from = fromParam;
       params.push(startDate);
     }
 
@@ -217,8 +247,9 @@ export class IncomeReportsService {
       UNION ALL
       SELECT p.category_id, p.currency_code,
         ${rateBasisColumnsSql("$3", "p")},
-        SUM(p.amount) AS total
+        SUM(${weightedPostAmt}) AS total
       FROM ${investmentCategoryPostingsSql()} p
+      ${ownerPost.joinSql}
       INNER JOIN categories c ON c.id = p.category_id AND c.user_id = p.user_id
       WHERE ${postingFilterSql("p", postingFilter)}
         AND ${categoryTypeIs("c", "income")}
@@ -612,15 +643,52 @@ export class IncomeReportsService {
       byCategory ? `\n        ${expr} as category_id,` : "";
     const categoryGroupBy = (expr: string) => (byCategory ? `, ${expr}` : "");
 
+    const ownerWeights =
+      options.ownerFilter && this.accountOwnershipService
+        ? await this.accountOwnershipService.resolveAccountWeights(
+            userId,
+            options.ownerFilter,
+          )
+        : undefined;
+    const ownerParamStart = params.length + 1;
+    const ownerTx = buildOwnerWeightJoinSql(
+      ownerWeights,
+      "t.account_id",
+      ownerParamStart,
+    );
+    params.push(...ownerTx.params);
+    const ownerPost = buildOwnerWeightJoinSql(
+      ownerWeights,
+      "p.account_id",
+      ownerParamStart,
+    );
+    const weightedTxIncome =
+      ownerTx.weightExpr === "1"
+        ? "COALESCE(ts.amount, t.amount)"
+        : `(COALESCE(ts.amount, t.amount) * ${ownerTx.weightExpr})`;
+    const weightedTxExpense =
+      ownerTx.weightExpr === "1"
+        ? "-COALESCE(ts.amount, t.amount)"
+        : `(-COALESCE(ts.amount, t.amount) * ${ownerTx.weightExpr})`;
+    const weightedPostIncome =
+      ownerPost.weightExpr === "1"
+        ? "p.amount"
+        : `(p.amount * ${ownerPost.weightExpr})`;
+    const weightedPostExpense =
+      ownerPost.weightExpr === "1"
+        ? "-p.amount"
+        : `(-p.amount * ${ownerPost.weightExpr})`;
+
     let query = `
       SELECT
         ${bucketStart} as period_start,${categoryColumn(ledgerCategory)}
         t.currency_code,
         ${rateBasisColumnsSql(currencyParam)},
-        SUM(CASE WHEN ${matchesIncomeExpenseSide("c", "COALESCE(ts.amount, t.amount)", IncomeExpenseSide.Income)} THEN COALESCE(ts.amount, t.amount) ELSE 0 END) as income,
-        SUM(CASE WHEN ${matchesIncomeExpenseSide("c", "COALESCE(ts.amount, t.amount)", IncomeExpenseSide.Expense)} THEN -COALESCE(ts.amount, t.amount) ELSE 0 END) as expenses,
+        SUM(CASE WHEN ${matchesIncomeExpenseSide("c", "COALESCE(ts.amount, t.amount)", IncomeExpenseSide.Income)} THEN ${weightedTxIncome} ELSE 0 END) as income,
+        SUM(CASE WHEN ${matchesIncomeExpenseSide("c", "COALESCE(ts.amount, t.amount)", IncomeExpenseSide.Expense)} THEN ${weightedTxExpense} ELSE 0 END) as expenses,
         ${NO_TRADING_CHARGES_SQL}
       FROM transactions t
+      ${ownerTx.joinSql}
       LEFT JOIN transaction_splits ts ON ts.transaction_id = t.id
       LEFT JOIN categories c ON c.id = COALESCE(ts.category_id, t.category_id)
       LEFT JOIN accounts a ON a.id = t.account_id
@@ -668,10 +736,11 @@ export class IncomeReportsService {
         ${postingBucket} as period_start,${categoryColumn("p.category_id")}
         p.currency_code,
         ${rateBasisColumnsSql(currencyParam, "p")},
-        SUM(CASE WHEN ${matchesIncomeExpenseSide("c", "p.amount", IncomeExpenseSide.Income)} THEN p.amount ELSE 0 END) as income,
-        SUM(CASE WHEN ${matchesIncomeExpenseSide("c", "p.amount", IncomeExpenseSide.Expense)} THEN -p.amount ELSE 0 END) as expenses,
+        SUM(CASE WHEN ${matchesIncomeExpenseSide("c", "p.amount", IncomeExpenseSide.Income)} THEN ${weightedPostIncome} ELSE 0 END) as income,
+        SUM(CASE WHEN ${matchesIncomeExpenseSide("c", "p.amount", IncomeExpenseSide.Expense)} THEN ${weightedPostExpense} ELSE 0 END) as expenses,
         ${TRADING_CHARGES_SQL}
       FROM ${investmentCategoryPostingsSql()} p
+      ${ownerPost.joinSql}
       JOIN categories c ON c.id = p.category_id AND c.user_id = p.user_id
       WHERE ${postingFilterSql("p", postingFilter)}${postingGroupFilter}
       GROUP BY ${postingBucket}${categoryGroupBy("p.category_id")}, p.currency_code, ${RATE_BASIS_GROUP_BY}

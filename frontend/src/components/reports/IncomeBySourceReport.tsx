@@ -20,6 +20,7 @@ import {
 } from 'recharts';
 import { builtInReportsApi } from '@/lib/built-in-reports';
 import { ReportAccountMultiSelect } from '@/components/reports/ReportAccountMultiSelect';
+import { ReportOwnerSelect } from '@/components/reports/ReportOwnerSelect';
 import { TaggedFundsControls } from '@/components/reports/TaggedFundsControls';
 import { TaggedFundsStrip, type FundsFigure } from '@/components/reports/TaggedFundsStrip';
 import { useReportAccountScope, nonInvestmentAccounts } from '@/hooks/useReportAccountScope';
@@ -178,6 +179,7 @@ export function IncomeBySourceReport() {
 
   const scope = useReportAccountScope(ACCOUNTS_STORAGE_KEY);
   const { selectedAccountIds, accountIdsKey } = scope;
+  const [selectedOwnerId, setSelectedOwnerId] = useReportState<string>('owner', '');
   const fundsFilter = useTaggedFundsFilter(INCLUDE_TRANSFERS_STORAGE_KEY, {
     valueRequired: true,
   });
@@ -189,9 +191,10 @@ export function IncomeBySourceReport() {
             startDate: rangeStart || undefined,
             endDate: rangeEnd,
             ...(selectedAccountIds.length > 0 ? { accountIds: selectedAccountIds } : {}),
+            ...(selectedOwnerId ? { ownerIds: selectedOwnerId } : {}),
           })
         : Promise.resolve(null),
-    [isValid, rangeStart, rangeEnd, accountIdsKey],
+    [isValid, rangeStart, rangeEnd, accountIdsKey, selectedOwnerId],
   );
 
   // The funding fetch of the other reports: the same window and the same
@@ -380,12 +383,18 @@ export function IncomeBySourceReport() {
       <div className={`${CARD_CLASS} p-4`}>
         <ReportToolbar
           account={
-            <ReportAccountMultiSelect
-              accounts={scope.offeredAccounts}
-              value={selectedAccountIds}
-              onChange={scope.setSelectedAccountIds}
-              filter={nonInvestmentAccounts}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <ReportOwnerSelect
+                value={selectedOwnerId}
+                onChange={setSelectedOwnerId}
+              />
+              <ReportAccountMultiSelect
+                accounts={scope.offeredAccounts}
+                value={selectedAccountIds}
+                onChange={scope.setSelectedAccountIds}
+                filter={nonInvestmentAccounts}
+              />
+            </div>
           }
           dateRange={
             <DateRangeSelector

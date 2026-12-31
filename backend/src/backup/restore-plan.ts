@@ -120,7 +120,13 @@ export const RESTORE_PLAN: ReadonlyArray<RestoreStep> = [
     countKey: "sharedPersonLinks",
     scopeToUser: true,
   },
+  { table: "owners", countKey: "owners", scopeToUser: true },
   { table: "accounts", countKey: "accounts", scopeToUser: true },
+  {
+    table: "account_ownerships",
+    countKey: "accountOwnerships",
+    scopeToUser: true,
+  },
   {
     table: "shared_integrations",
     countKey: "sharedIntegrations",

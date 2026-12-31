@@ -10,6 +10,7 @@ import { CARD_CLASS, HOVER_ROW_ON_CARD } from '@/components/ui/Card';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { ProfileSection } from '@/components/settings/ProfileSection';
 import { PreferencesSection } from '@/components/settings/PreferencesSection';
+import { OwnersSection } from '@/components/settings/OwnersSection';
 import { NotificationsSection } from '@/components/settings/NotificationsSection';
 import { SecuritySection } from '@/components/settings/SecuritySection';
 import { DangerZoneSection } from '@/components/settings/DangerZoneSection';
@@ -300,6 +301,12 @@ function OwnerSettingsView() {
                   preferences={preferences}
                   onPreferencesUpdated={setPreferences}
                 />
+              </div>
+            )}
+
+            {!isDemoMode && (
+              <div id="owners" className="scroll-mt-32 lg:scroll-mt-22">
+                <OwnersSection />
               </div>
             )}
 

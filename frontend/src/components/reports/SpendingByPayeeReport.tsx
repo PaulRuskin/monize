@@ -28,6 +28,7 @@ import { ChartViewToggle } from '@/components/ui/ChartViewToggle';
 import { chartSeriesColor } from '@/lib/chart-colors';
 import { ReportToolbarActions } from '@/components/reports/ReportToolbarActions';
 import { ReportToolbar } from '@/components/reports/ReportToolbar';
+import { ReportOwnerSelect } from '@/components/reports/ReportOwnerSelect';
 import { SortableHeader } from '@/components/ui/SortableHeader';
 import { ChartTooltipPanel } from '@/components/reports/ChartTooltip';
 import { ReportError } from '@/components/reports/ReportError';
@@ -73,6 +74,7 @@ export function SpendingByPayeeReport() {
   const chartRef = useRef<HTMLDivElement>(null);
   const { formatCurrencyCompact: formatCurrency, formatCurrencyAxis, formatPercent, defaultCurrency } = useNumberFormat();
   const [viewType, setViewType] = useReportState<'bar' | 'table'>('view', 'bar');
+  const [selectedOwnerId, setSelectedOwnerId] = useReportState<string>('owner', '');
   const { dateRange, setDateRange, startDate, setStartDate, endDate, setEndDate, resolvedRange, isValid, periodNav } =
     useReportPeriod({ defaultRange: '3m' });
   const { sortField, sortDirection, handleSort } = useSortableTable<SpendingPayeeSortField>(
@@ -88,9 +90,10 @@ export function SpendingByPayeeReport() {
         ? builtInReportsApi.getSpendingByPayee({
             startDate: rangeStart || undefined,
             endDate: rangeEnd,
+            ...(selectedOwnerId ? { ownerIds: selectedOwnerId } : {}),
           })
         : Promise.resolve(null),
-    [isValid, rangeStart, rangeEnd],
+    [isValid, rangeStart, rangeEnd, selectedOwnerId],
   );
 
   const chartData = useMemo<ChartDataItem[]>(
@@ -179,6 +182,12 @@ export function SpendingByPayeeReport() {
       {/* Controls -- always rendered so focus inside DateInput survives reloads */}
       <div className={`${CARD_CLASS} p-4`}>
         <ReportToolbar
+          account={
+            <ReportOwnerSelect
+              value={selectedOwnerId}
+              onChange={setSelectedOwnerId}
+            />
+          }
           dateRange={
             <DateRangeSelector
               ranges={REPORT_RANGES_SPENDING}

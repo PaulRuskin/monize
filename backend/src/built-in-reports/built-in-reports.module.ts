@@ -19,6 +19,7 @@ import { CurrenciesModule } from "../currencies/currencies.module";
 import { NetWorthModule } from "../net-worth/net-worth.module";
 import { SecuritiesModule } from "../securities/securities.module";
 import { BudgetsModule } from "../budgets/budgets.module";
+import { OwnersModule } from "../owners/owners.module";
 import { AnnualForecastService } from "./annual-forecast.service";
 import { MonthlyComparisonService } from "./monthly-comparison.service";
 import { MonthlyCategoryBreakdownService } from "./monthly-category-breakdown.service";
@@ -39,6 +40,7 @@ import { CashFlowSankeyService } from "./cash-flow-sankey.service";
     SecuritiesModule,
     // For BudgetsService: the forecast reads the budget it plans from.
     BudgetsModule,
+    OwnersModule,
   ],
   controllers: [BuiltInReportsController],
   providers: [

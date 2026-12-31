@@ -104,6 +104,8 @@ import {
   LEDGER_MOVEMENT_PREDICATE,
   ledgerMovementPredicate,
 } from "../common/ledger-balance.sql";
+import { AccountOwnershipService } from "../owners/account-ownership.service";
+import { ParsedOwnerFilter } from "../owners/owner-filter.util";
 
 const LIABILITY_TYPES: AccountType[] = [
   AccountType.CREDIT_CARD,
@@ -481,6 +483,8 @@ export class NetWorthService {
     @Optional()
     @Inject(forwardRef(() => ExchangeRateService))
     private exchangeRates?: ExchangeRateService,
+    @Optional()
+    private readonly accountOwnershipService?: AccountOwnershipService,
   ) {}
 
   /**
@@ -1064,6 +1068,7 @@ export class NetWorthService {
     options?: SeriesFetchOptions,
     /** The reader's day, when the caller already resolved it. */
     userToday?: string,
+    ownerFilter?: ParsedOwnerFilter,
   ): Promise<
     {
       month: string;
@@ -1136,6 +1141,7 @@ export class NetWorthService {
       jointScope,
       options,
       userToday,
+      ownerFilter,
     );
     return months.map(
       ({ netWorthAggregate: _netWorthAggregate, ...month }) => month,
@@ -1161,6 +1167,7 @@ export class NetWorthService {
     options?: SeriesFetchOptions,
     /** The reader's day, when the caller already resolved it. */
     userTodayArg?: string,
+    ownerFilter?: ParsedOwnerFilter,
   ): Promise<MonthlyNetWorthWithAggregate[]> {
     const userToday =
       userTodayArg ??
@@ -1212,7 +1219,20 @@ export class NetWorthService {
       ownerDay,
       { start, end, userToday, currentMonth },
     );
-    const snapshots = [...fetched, ...carried];
+    const rawSnapshots = [...fetched, ...carried];
+    const ownerWeights =
+      ownerFilter && this.accountOwnershipService
+        ? await this.accountOwnershipService.resolveAccountWeights(
+            userId,
+            ownerFilter,
+          )
+        : undefined;
+    const snapshots = ownerWeights
+      ? rawSnapshots.filter((s) => ownerWeights.has(s.account_id))
+      : rawSnapshots;
+    const filteredWithheld = ownerWeights
+      ? withheld.filter((s) => ownerWeights.has(s.account_id))
+      : withheld;
 
     if (snapshots.length === 0) return [];
 
@@ -1264,8 +1284,9 @@ export class NetWorthService {
             userToday,
           ),
           provisional,
-          withheld,
+          filteredWithheld,
           currentMonth,
+          ownerWeights,
         ),
       // A monthly point's `month` is its month-first date, which is the month
       // the fill fetches; the conversion happens at that month's end.
@@ -1371,6 +1392,7 @@ export class NetWorthService {
     /** Joint accounts whose current-month figure is unknown, not carried. */
     withheld: ReadonlyArray<MonthlySnapshotRow> = [],
     currentMonth?: string,
+    ownerWeights?: ReadonlyMap<string, number>,
   ): MonthlyNetWorthWithAggregate[] {
     // Aggregate by month. Assets and liabilities each accumulate through an
     // FxAggregate so a month containing a component with no available rate
@@ -1428,6 +1450,11 @@ export class NetWorthService {
         rawValue = Number(s.market_value) + Number(s.balance);
       } else {
         rawValue = Number(s.balance);
+      }
+
+      if (ownerWeights) {
+        const weight = ownerWeights.get(s.account_id) ?? 0;
+        rawValue = rawValue * weight;
       }
 
       // Compute month-end date for rate lookup
@@ -1598,6 +1625,7 @@ export class NetWorthService {
   async getLatestNetWorth(
     userId: string,
     jointScope?: JointNetWorthScope,
+    ownerFilter?: ParsedOwnerFilter,
   ): Promise<{
     assets: number;
     liabilities: number;
@@ -1635,6 +1663,7 @@ export class NetWorthService {
       jointScope,
       undefined,
       userToday,
+      ownerFilter,
     );
     const latest = months[months.length - 1];
     if (!latest) return null;

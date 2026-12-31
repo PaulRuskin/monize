@@ -29,6 +29,7 @@ import { DateRangeSelector } from "@/components/ui/DateRangeSelector";
 import { ChartViewToggle } from "@/components/ui/ChartViewToggle";
 import { ReportToolbarActions } from '@/components/reports/ReportToolbarActions';
 import { ReportToolbar } from '@/components/reports/ReportToolbar';
+import { ReportOwnerSelect } from '@/components/reports/ReportOwnerSelect';
 import { SortableHeader } from '@/components/ui/SortableHeader';
 import { ChartTooltip } from "@/components/reports/ChartTooltip";
 import { ReportError } from "@/components/reports/ReportError";
@@ -104,6 +105,7 @@ export function MonthlySpendingTrendReport() {
   );
 
   const { start: rangeStart, end: rangeEnd } = resolvedRange;
+  const [selectedOwnerId, setSelectedOwnerId] = useReportState<string>('owner', '');
 
   const { data: response, isLoading, error, reload } = useReportData(
     () =>
@@ -111,9 +113,10 @@ export function MonthlySpendingTrendReport() {
         ? builtInReportsApi.getIncomeVsExpenses({
             startDate: rangeStart || undefined,
             endDate: rangeEnd,
+            ...(selectedOwnerId ? { ownerIds: selectedOwnerId } : {}),
           })
         : Promise.resolve(null),
-    [isValid, rangeStart, rangeEnd],
+    [isValid, rangeStart, rangeEnd, selectedOwnerId],
   );
 
   // Map response to chart data. `name` must be unique across the dataset
@@ -239,6 +242,12 @@ export function MonthlySpendingTrendReport() {
       {/* Controls -- always rendered so focus inside DateInput survives reloads */}
       <div className={`${CARD_CLASS} p-4`}>
         <ReportToolbar
+          account={
+            <ReportOwnerSelect
+              value={selectedOwnerId}
+              onChange={setSelectedOwnerId}
+            />
+          }
           dateRange={
             <DateRangeSelector
               ranges={REPORT_RANGES_TREND}

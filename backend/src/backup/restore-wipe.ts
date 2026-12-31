@@ -430,8 +430,17 @@ export async function deleteAllUserData(
     [userId],
   );
 
+  // Account ownerships reference both accounts (CASCADE) and owners (RESTRICT);
+  // cleared explicitly before accounts and owners.
+  await manager.query("DELETE FROM account_ownerships WHERE user_id = $1", [
+    userId,
+  ]);
+
   // Accounts
   await manager.query("DELETE FROM accounts WHERE user_id = $1", [userId]);
+
+  // Owners (account_ownerships cleared above)
+  await manager.query("DELETE FROM owners WHERE user_id = $1", [userId]);
 
   // Institutions (accounts reference these via institution_id; deleted after
   // accounts so no rows still point at them)

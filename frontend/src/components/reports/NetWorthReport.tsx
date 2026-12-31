@@ -1,7 +1,7 @@
 'use client';
 
 import { ReportStatement, useReportStatement } from '@/components/reports/variants/ReportStatement';
-import { useState, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { Skeleton } from '@/components/ui/LoadingSkeleton';
 import {
@@ -32,6 +32,9 @@ import { DateRangeSelector } from '@/components/ui/DateRangeSelector';
 import { ChartViewToggle } from '@/components/ui/ChartViewToggle';
 import { ReportToolbarActions } from '@/components/reports/ReportToolbarActions';
 import { ReportToolbar } from '@/components/reports/ReportToolbar';
+import { Select } from '@/components/ui/Select';
+import { ownersApi } from '@/lib/owners';
+import { UNASSIGNED_OWNER_ID, type Owner } from '@/types/owner';
 import { NetWorthByAccountTypeChart, type NetWorthBarStyle } from '@/components/reports/NetWorthByAccountTypeChart';
 import { SEGMENTED_GROUP_CLASS, segmentClass } from '@/components/ui/segmented-control';
 import { SortableHeader } from '@/components/ui/SortableHeader';
@@ -154,15 +157,34 @@ export function NetWorthReport() {
 
   const { start: rangeStart, end: rangeEnd } = resolvedRange;
 
+  const [owners, setOwners] = useState<Owner[]>([]);
+  const [selectedOwnerId, setSelectedOwnerId] = useState<string>('');
+
+  useEffect(() => {
+    let cancelled = false;
+    ownersApi
+      .getAll()
+      .then((list) => {
+        if (!cancelled) setOwners(list);
+      })
+      .catch(() => {
+        // Ignore if owners endpoint unavailable
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const { data: response, isLoading, error, reload } = useReportData(
     () =>
       isValid && rangeEnd
         ? netWorthApi.getMonthly({
             startDate: rangeStart || undefined,
             endDate: rangeEnd,
+            ownerIds: selectedOwnerId || undefined,
           })
         : Promise.resolve(null),
-    [isValid, rangeStart, rangeEnd],
+    [isValid, rangeStart, rangeEnd, selectedOwnerId],
   );
 
   const monthlyData = useMemo<MonthlyNetWorth[]>(
@@ -514,6 +536,22 @@ export function NetWorthReport() {
       {/* Controls -- always rendered so focus inside DateInput survives reloads */}
       <div className={`${CARD_CLASS} p-4`}>
         <ReportToolbar
+          account={
+            owners.length > 0 ? (
+              <div className="w-full sm:w-48">
+                <Select
+                  aria-label={t('netWorth.ownerFilter')}
+                  value={selectedOwnerId}
+                  onChange={(e) => setSelectedOwnerId(e.target.value)}
+                  options={[
+                    { value: '', label: t('netWorth.allOwners') },
+                    ...owners.map((o) => ({ value: o.id, label: o.name })),
+                    { value: UNASSIGNED_OWNER_ID, label: t('netWorth.unassigned') },
+                  ]}
+                />
+              </div>
+            ) : undefined
+          }
           dateRange={
             <DateRangeSelector
               ranges={['1y', '2y', '5y', '10y', 'all']}

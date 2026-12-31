@@ -31,6 +31,7 @@ import { BankSyncModule } from "./bank-sync/bank-sync.module";
 import { AuthModule } from "./auth/auth.module";
 import { UsersModule } from "./users/users.module";
 import { AccountsModule } from "./accounts/accounts.module";
+import { OwnersModule } from "./owners/owners.module";
 import { TransactionsModule } from "./transactions/transactions.module";
 import { AttachmentsModule } from "./attachments/attachments.module";
 import { CategoriesModule } from "./categories/categories.module";
@@ -196,6 +197,7 @@ import { SharedExpensesModule } from "./shared-expenses/shared-expenses.module";
     AuthModule,
     UsersModule,
     AccountsModule,
+    OwnersModule,
     TransactionsModule,
     AttachmentsModule,
     CategoriesModule,

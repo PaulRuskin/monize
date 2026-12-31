@@ -78,6 +78,7 @@ import { TransactionRuleResponseDto } from "../transaction-rules/dto/transaction
 import { PaymentFrequency } from "./loan-amortization.util";
 import { formatDateYMD, todayYMD } from "../common/date-utils";
 import { assertStringParam } from "../common/query-param-utils";
+import { parseOwnerIdsParam } from "../owners/owner-filter.util";
 import { tr } from "../i18n/translate";
 import { AllowPat, PatScope } from "../auth/pat-access/pat-access.decorator";
 
@@ -203,11 +204,21 @@ export class AccountsController {
     @Request() req,
     @Query("includeInactive", new ParseBoolPipe({ optional: true }))
     includeInactive?: boolean,
+    @Query("ownerIds") ownerIds?: string,
   ) {
-    const accounts = await this.accountsService.findAll(
-      req.user.id,
-      includeInactive || false,
+    const ownerFilter = parseOwnerIdsParam(
+      assertStringParam(ownerIds, "ownerIds"),
     );
+    const accounts = ownerFilter
+      ? await this.accountsService.findAll(
+          req.user.id,
+          includeInactive || false,
+          ownerFilter,
+        )
+      : await this.accountsService.findAll(
+          req.user.id,
+          includeInactive || false,
+        );
     if (!req.user.isActing) {
       // Own context: the union list -- own accounts (with the owner-side
       // joint share counts) plus accounts jointly shared to the caller,
@@ -549,8 +560,13 @@ export class AccountsController {
     description: "Account summary retrieved successfully",
   })
   @ApiResponse({ status: 401, description: "Unauthorized" })
-  getSummary(@Request() req) {
-    return this.accountsService.getSummary(req.user.id);
+  getSummary(@Request() req, @Query("ownerIds") ownerIds?: string) {
+    const ownerFilter = parseOwnerIdsParam(
+      assertStringParam(ownerIds, "ownerIds"),
+    );
+    return ownerFilter
+      ? this.accountsService.getSummary(req.user.id, ownerFilter)
+      : this.accountsService.getSummary(req.user.id);
   }
 
   @Post("loan-preview")

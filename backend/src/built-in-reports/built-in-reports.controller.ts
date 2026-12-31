@@ -10,6 +10,8 @@ import { BuiltInReportsService } from "./built-in-reports.service";
 import { AnnualForecastService } from "./annual-forecast.service";
 import { resolveYearOverYearWindow } from "./year-over-year-window";
 import { todayYMD } from "../common/date-utils";
+import { assertStringParam } from "../common/query-param-utils";
+import { parseOwnerIdsParam } from "../owners/owner-filter.util";
 import type { WeekStartsOn } from "./income-expense-buckets";
 import {
   AnnualForecastQueryDto,
@@ -81,6 +83,9 @@ export class BuiltInReportsController {
     @Request() req,
     @Query() query: SpendingByCategoryQueryDto,
   ): Promise<SpendingByCategoryResponse> {
+    const ownerFilter = parseOwnerIdsParam(
+      assertStringParam(query.ownerIds, "ownerIds"),
+    );
     return this.reportsService.getSpendingByCategory(
       req.user.id,
       query.startDate,
@@ -92,6 +97,7 @@ export class BuiltInReportsController {
         tagValue: query.tagValue,
         categoryGroupIds: query.categoryGroupIds,
         groupBy: query.groupBy,
+        ...(ownerFilter ? { ownerFilter } : {}),
       },
     );
   }
@@ -103,11 +109,21 @@ export class BuiltInReportsController {
     @Request() req,
     @Query() query: ReportQueryDto,
   ): Promise<SpendingByPayeeResponse> {
-    return this.reportsService.getSpendingByPayee(
-      req.user.id,
-      query.startDate,
-      query.endDate,
+    const ownerFilter = parseOwnerIdsParam(
+      assertStringParam(query.ownerIds, "ownerIds"),
     );
+    return ownerFilter
+      ? this.reportsService.getSpendingByPayee(
+          req.user.id,
+          query.startDate,
+          query.endDate,
+          ownerFilter,
+        )
+      : this.reportsService.getSpendingByPayee(
+          req.user.id,
+          query.startDate,
+          query.endDate,
+        );
   }
 
   @Get("income-by-source")
@@ -117,11 +133,17 @@ export class BuiltInReportsController {
     @Request() req,
     @Query() query: IncomeBySourceQueryDto,
   ): Promise<IncomeBySourceResponse> {
+    const ownerFilter = parseOwnerIdsParam(
+      assertStringParam(query.ownerIds, "ownerIds"),
+    );
     return this.reportsService.getIncomeBySource(
       req.user.id,
       query.startDate,
       query.endDate,
-      { accountIds: query.accountIds },
+      {
+        accountIds: query.accountIds,
+        ...(ownerFilter ? { ownerFilter } : {}),
+      },
     );
   }
 
@@ -132,11 +154,21 @@ export class BuiltInReportsController {
     @Request() req,
     @Query() query: ReportQueryDto,
   ): Promise<MonthlySpendingTrendResponse> {
-    return this.reportsService.getMonthlySpendingTrend(
-      req.user.id,
-      query.startDate,
-      query.endDate,
+    const ownerFilter = parseOwnerIdsParam(
+      assertStringParam(query.ownerIds, "ownerIds"),
     );
+    return ownerFilter
+      ? this.reportsService.getMonthlySpendingTrend(
+          req.user.id,
+          query.startDate,
+          query.endDate,
+          ownerFilter,
+        )
+      : this.reportsService.getMonthlySpendingTrend(
+          req.user.id,
+          query.startDate,
+          query.endDate,
+        );
   }
 
   @Get("income-vs-expenses")
@@ -148,6 +180,9 @@ export class BuiltInReportsController {
     @Request() req,
     @Query() query: IncomeVsExpensesQueryDto,
   ): Promise<IncomeVsExpensesResponse> {
+    const ownerFilter = parseOwnerIdsParam(
+      assertStringParam(query.ownerIds, "ownerIds"),
+    );
     return this.reportsService.getIncomeVsExpenses(
       req.user.id,
       query.startDate,
@@ -161,6 +196,7 @@ export class BuiltInReportsController {
         categoryGroupIds: query.categoryGroupIds,
         groupBy: query.groupBy,
         includeRealizedGains: query.includeRealizedGains,
+        ...(ownerFilter ? { ownerFilter } : {}),
       },
     );
   }
@@ -172,6 +208,9 @@ export class BuiltInReportsController {
     @Request() req,
     @Query() query: CashFlowQueryDto,
   ): Promise<IncomeVsExpensesResponse> {
+    const ownerFilter = parseOwnerIdsParam(
+      assertStringParam(query.ownerIds, "ownerIds"),
+    );
     // Cash flow uses the same logic as income vs expenses
     return this.reportsService.getIncomeVsExpenses(
       req.user.id,
@@ -181,6 +220,7 @@ export class BuiltInReportsController {
         tagKey: query.tagKey,
         accountIds: query.accountIds,
         transferScopeAccountIds: query.transferScopeAccountIds,
+        ...(ownerFilter ? { ownerFilter } : {}),
       },
     );
   }
@@ -250,12 +290,18 @@ export class BuiltInReportsController {
   getTaxSummary(
     @Request() req,
     @Query("year") year: string,
+    @Query("ownerIds") rawOwnerIds?: string,
   ): Promise<TaxSummaryResponse> {
     const safeYear = Math.min(
       Math.max(parseInt(year, 10) || Number(todayYMD().slice(0, 4)), 1900),
       2100,
     );
-    return this.reportsService.getTaxSummary(req.user.id, safeYear);
+    const ownerFilter = parseOwnerIdsParam(
+      assertStringParam(rawOwnerIds, "ownerIds"),
+    );
+    return ownerFilter
+      ? this.reportsService.getTaxSummary(req.user.id, safeYear, ownerFilter)
+      : this.reportsService.getTaxSummary(req.user.id, safeYear);
   }
 
   @Get("recurring-expenses")

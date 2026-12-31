@@ -1,5 +1,8 @@
 import { assetValueChangeExclusionSql } from "../common/asset-value-change-filter.util";
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
+import { AccountOwnershipService } from "../owners/account-ownership.service";
+import type { ParsedOwnerFilter } from "../owners/owner-filter.util";
+import { buildOwnerWeightJoinSql } from "../owners/owner-weight-sql.util";
 import { DataSource } from "typeorm";
 import { withScopedDb } from "../common/db/scoped-db";
 import { Category } from "../categories/entities/category.entity";
@@ -174,6 +177,8 @@ export class TaxRecurringReportsService {
   constructor(
     private dataSource: DataSource,
     private currencyService: ReportCurrencyService,
+    @Optional()
+    private readonly accountOwnershipService?: AccountOwnershipService,
   ) {}
 
   /**
@@ -184,6 +189,7 @@ export class TaxRecurringReportsService {
     userId: string,
     year: number | undefined,
     today: string = todayYMD(),
+    ownerFilter?: ParsedOwnerFilter,
   ): Promise<TaxSummaryResponse> {
     const defaultCurrency =
       await this.currencyService.getDefaultCurrency(userId);
@@ -205,6 +211,23 @@ export class TaxRecurringReportsService {
       ...start,
     );
     const { startDate, endDate } = taxYear;
+    const ownerWeights =
+      ownerFilter && this.accountOwnershipService
+        ? await this.accountOwnershipService.resolveAccountWeights(
+            userId,
+            ownerFilter,
+          )
+        : undefined;
+    const queryParams: unknown[] = [userId, startDate, endDate, defaultCurrency];
+    const ownerTx = buildOwnerWeightJoinSql(ownerWeights, "t.account_id", 5);
+    const ownerPost = buildOwnerWeightJoinSql(ownerWeights, "p.account_id", 5);
+    queryParams.push(...ownerTx.params);
+    const wTx = (expr: string) =>
+      ownerTx.weightExpr === "1" ? expr : `(${expr} * ${ownerTx.weightExpr})`;
+    const wPost = (expr: string) =>
+      ownerPost.weightExpr === "1"
+        ? expr
+        : `(${expr} * ${ownerPost.weightExpr})`;
 
     const query = `
       WITH attached AS ${attachedTransactionsSql("$1")}
@@ -212,7 +235,7 @@ export class TaxRecurringReportsService {
         COALESCE(ts.category_id, t.category_id) as category_id,
         t.currency_code,
         ${rateBasisColumnsSql("$4")},
-        COALESCE(ts.amount, t.amount) as amount,
+        ${wTx("COALESCE(ts.amount, t.amount)")} as amount,
         t.id as transaction_id,
         ts.id as split_id,
         NULL::text as counterpart_date,
@@ -223,6 +246,7 @@ export class TaxRecurringReportsService {
         ${rowTagIdsSql("t", "ts")} as tag_ids,
         t.payee_id::text as payee_id
       FROM transactions t
+      ${ownerTx.joinSql}
       LEFT JOIN transaction_splits ts ON ts.transaction_id = t.id
       LEFT JOIN accounts a ON a.id = t.account_id
       LEFT JOIN attached att ON att.transaction_id = t.id
@@ -244,7 +268,7 @@ export class TaxRecurringReportsService {
         p.category_id,
         p.currency_code,
         ${rateBasisColumnsSql("$4", "p")},
-        p.amount,
+        ${wPost("p.amount")} as amount,
         NULL::uuid as transaction_id,
         NULL::uuid as split_id,
         NULL::text as counterpart_date,
@@ -255,6 +279,7 @@ export class TaxRecurringReportsService {
         ${postingTagIdsSql("p")} as tag_ids,
         ${postingPayeeIdSql("p")} as payee_id
       FROM ${investmentCategoryPostingsSql()} p
+      ${ownerPost.joinSql}
       WHERE ${postingFilterSql("p", { user: "$1", from: "$2", to: "$3" })}
       UNION ALL
       -- CT-7: a transfer counts once, on its outgoing (negative) leg, and only
@@ -275,7 +300,7 @@ export class TaxRecurringReportsService {
         t.category_id,
         t.currency_code,
         ${rateBasisColumnsSql("$4", "t", ownTransferLegs(userId, "$1"))},
-        t.amount,
+        ${wTx("t.amount")} as amount,
         t.id as transaction_id,
         NULL::uuid as split_id,
         TO_CHAR(lt.transaction_date, 'YYYY-MM-DD') as counterpart_date,
@@ -286,6 +311,7 @@ export class TaxRecurringReportsService {
         ${rowTagIdsSql("t")} as tag_ids,
         t.payee_id::text as payee_id
       FROM transactions t
+      ${ownerTx.joinSql}
       JOIN categories tc ON tc.id = t.category_id AND tc.tax_include = true
       LEFT JOIN accounts a ON a.id = t.account_id
       LEFT JOIN transactions lt ON lt.id = t.linked_transaction_id
@@ -310,7 +336,7 @@ export class TaxRecurringReportsService {
         ts.category_id,
         t.currency_code,
         ${rateBasisColumnsSql("$4", "t", ownTransferLegs(userId, "$1", "ts"))},
-        ts.amount,
+        ${wTx("ts.amount")} as amount,
         t.id as transaction_id,
         ts.id as split_id,
         TO_CHAR(lt.transaction_date, 'YYYY-MM-DD') as counterpart_date,
@@ -321,6 +347,7 @@ export class TaxRecurringReportsService {
         ${rowTagIdsSql("t", "ts")} as tag_ids,
         t.payee_id::text as payee_id
       FROM transactions t
+      ${ownerTx.joinSql}
       JOIN transaction_splits ts ON ts.transaction_id = t.id
       JOIN categories tc ON tc.id = ts.category_id AND tc.tax_include = true
       LEFT JOIN accounts a ON a.id = t.account_id
@@ -341,7 +368,7 @@ export class TaxRecurringReportsService {
     `;
 
     const allRows: RawTaxRow[] = await withScopedDb(this.dataSource, (m) =>
-      m.query(query, [userId, startDate, endDate, defaultCurrency]),
+      m.query(query, queryParams),
     );
     const categories = await withScopedDb(this.dataSource, (m) =>
       m.getRepository(Category).find({ where: { userId } }),

@@ -486,6 +486,9 @@ export interface BackupData {
   investment_reports: Record<string, unknown>[];
   /** Absent from artifacts written before saved filters existed. */
   saved_filters?: Record<string, unknown>[];
+  /** Absent from artifacts written before account ownership existed. */
+  owners?: Record<string, unknown>[];
+  account_ownerships?: Record<string, unknown>[];
   import_column_mappings: Record<string, unknown>[];
   monthly_account_balances: Record<string, unknown>[];
   auto_backup_settings: Record<string, unknown>[];

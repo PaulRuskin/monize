@@ -467,7 +467,7 @@ export const AccountRow = memo(function AccountRow({
 }: AccountRowProps) {
   const t = useTranslations('accounts');
   const { formatDate } = useDateFormat();
-  const { formatNumber } = useNumberFormat();
+  const { formatNumber, formatPercent } = useNumberFormat();
   const lastReconciled = lastReconciledOf(account, logical);
   const unreconciledCount = unreconciledCountOf(account, logical);
   // Every figure in the row is in the account's own currency, named when that
@@ -695,6 +695,22 @@ export const AccountRow = memo(function AccountRow({
                   {t('row.jointSharedBy', { owner: account.ownerLabel ?? '' })}
                 </div>
               )}
+              {(account.ownerships ?? []).length > 0 && (
+                <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                  {(account.ownerships ?? []).map((o) => (
+                    <Badge key={o.ownerId} variant="gray">
+                      <span
+                        className="inline-block h-2 w-2 rounded-full mr-1"
+                        style={{ backgroundColor: o.ownerColor || '#64748B' }}
+                        aria-hidden="true"
+                      />
+                      {o.sharePercent < 100
+                        ? `${o.ownerName} ${formatPercent(o.sharePercent, 0)}`
+                        : o.ownerName}
+                    </Badge>
+                  ))}
+                </div>
+              )}
               {!account.isJoint && account.jointGranteeCount !== undefined && (
                 <div className="text-xs text-amber-700 dark:text-amber-300 truncate">
                   {t('row.jointSharedWith', { count: account.jointGranteeCount })}
@@ -791,6 +807,22 @@ export const AccountRow = memo(function AccountRow({
           {density === 'normal' && account.isJoint && (
             <div className="text-xs text-amber-700 dark:text-amber-300 truncate">
               {t('row.jointSharedBy', { owner: account.ownerLabel ?? '' })}
+            </div>
+          )}
+          {(account.ownerships ?? []).length > 0 && (
+            <div className="flex flex-wrap items-center gap-1 mt-0.5">
+              {(account.ownerships ?? []).map((o) => (
+                <Badge key={o.ownerId} variant="gray">
+                  <span
+                    className="inline-block h-2 w-2 rounded-full mr-1"
+                    style={{ backgroundColor: o.ownerColor || '#64748B' }}
+                    aria-hidden="true"
+                  />
+                  {o.sharePercent < 100
+                    ? `${o.ownerName} ${formatPercent(o.sharePercent, 0)}`
+                    : o.ownerName}
+                </Badge>
+              ))}
             </div>
           )}
           {density === 'normal' && !account.isJoint && account.jointGranteeCount !== undefined && (

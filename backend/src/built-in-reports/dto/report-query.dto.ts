@@ -1,5 +1,5 @@
-import { ApiProperty } from "@nestjs/swagger";
-import { IsOptional, IsDateString } from "class-validator";
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { IsOptional, IsDateString, IsString } from "class-validator";
 
 export class ReportQueryDto {
   @ApiProperty({
@@ -18,4 +18,11 @@ export class ReportQueryDto {
   })
   @IsDateString()
   endDate: string;
+
+  @ApiPropertyOptional({
+    description: "Comma-separated owner UUIDs and/or 'unassigned'",
+  })
+  @IsOptional()
+  @IsString()
+  ownerIds?: string;
 }

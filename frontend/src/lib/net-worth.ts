@@ -44,9 +44,10 @@ export const netWorthApi = {
   getMonthly: (params?: {
     startDate?: string;
     endDate?: string;
+    ownerIds?: string;
   }): Promise<MonthlyNetWorth[]> =>
     dedupe(
-      `accounts:net-worth-monthly:${params?.startDate ?? ''}:${params?.endDate ?? ''}`,
+      `accounts:net-worth-monthly:${params?.startDate ?? ''}:${params?.endDate ?? ''}:${params?.ownerIds ?? ''}`,
       async () => {
         const response = await apiClient.get<MonthlyNetWorth[]>(
           '/net-worth/monthly',

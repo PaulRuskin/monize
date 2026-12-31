@@ -1,4 +1,5 @@
 import type { LoanFeeInput } from './loan-fee';
+import type { AccountOwnership, AccountOwnershipInput } from './owner';
 import type { BalanceForecastGap } from './banking-detail';
 import type { PrepaymentMode } from '@/lib/mortgage-type';
 import type {
@@ -139,6 +140,8 @@ export function toMortgagePaymentFrequency(
 export interface Account {
   managedPurpose?: "SHARED_SETTLEMENT" | null;
   sharedExpenseGroupId?: string | null;
+  ownerships?: AccountOwnership[];
+  ownerWeight?: number;
   id: string;
   userId: string;
   accountType: AccountType;
@@ -353,6 +356,7 @@ export interface CreateAccountData {
   // Mortgages created with their scheduled payment: fees collected with each
   // payment (docs/specs/mortgage-fees.md). Create only.
   loanFees?: LoanFeeInput[];
+  ownerships?: AccountOwnershipInput[];
 }
 
 export interface InvestmentAccountPair {
