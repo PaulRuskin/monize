@@ -398,6 +398,7 @@ export class IncomeReportsService {
       transferScopeAccountIds,
       categoryGroupIds,
       realizedSales,
+      ownerFilter,
     } = options;
     const byGroup = options.groupBy === "categoryGroup";
     // The effective groups, resolved once (section 4 of the plan) for the
@@ -427,6 +428,7 @@ export class IncomeReportsService {
         extraPeriodStarts: realizedSales?.map((sale) =>
           periodStartForDate(sale.date, bucket, weekStartsOn),
         ),
+        ownerFilter,
       },
     );
     const { periods } = window;
@@ -593,6 +595,7 @@ export class IncomeReportsService {
       byCategory?: boolean;
       /** Bucket starts to keep as bars when there is no start date. */
       extraPeriodStarts?: string[];
+      ownerFilter?: ParsedOwnerFilter;
     },
   ): Promise<{
     response: IncomeVsExpensesResponse;
@@ -619,10 +622,7 @@ export class IncomeReportsService {
     // parameter's type from where it appears, so an unused $3 is
     // "could not determine data type of parameter $3" rather than a harmless
     // extra.
-    const params: (string | string[] | number | undefined)[] = [
-      userId,
-      endDate,
-    ];
+    const params: unknown[] = [userId, endDate];
     if (bucket === "week") params.push(weekTruncOffsetDays(weekStartsOn));
     const offsetParam = `$${params.length}`;
     const bucketStart = bucketStartSql(
