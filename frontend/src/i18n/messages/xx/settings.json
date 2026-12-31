@@ -125,6 +125,38 @@
       "newPasswordsNoMatch": "[XX-New passwords do not match-XX]"
     }
   },
+  "owners": {
+    "heading": "[XX-Owners-XX]",
+    "description": "[XX-Manage household or economic owners to assign full or fractional ownership to your accounts and assets.-XX]",
+    "addButton": "[XX-Add Owner-XX]",
+    "loading": "[XX-Loading owners...-XX]",
+    "empty": "[XX-No owners yet. Add an owner to assign ownership to your accounts and assets.-XX]",
+    "accountCount": "[XX-{count, plural, =0 {0 accounts} one {1 account} other {# accounts}}-XX]",
+    "editButton": "[XX-Edit-XX]",
+    "deleteButton": "[XX-Delete-XX]",
+    "createModalTitle": "[XX-Add Owner-XX]",
+    "editModalTitle": "[XX-Edit Owner-XX]",
+    "nameLabel": "[XX-Name-XX]",
+    "namePlaceholder": "[XX-e.g. Alice, Bob, Trust-XX]",
+    "colorLabel": "[XX-Color-XX]",
+    "cancel": "[XX-Cancel-XX]",
+    "save": "[XX-Save-XX]",
+    "create": "[XX-Create-XX]",
+    "deleteModalTitle": "[XX-Delete Owner-XX]",
+    "deleteConfirm": "[XX-Delete owner \"{name}\"?-XX]",
+    "deleteInUseHint": "[XX-This owner is currently assigned to {count, plural, one {1 account} other {# accounts}}. Reassign ownership to another owner or clear sole-owned accounts first.-XX]",
+    "reassignLabel": "[XX-Reassign ownership to-XX]",
+    "reassignNone": "[XX-Do not reassign-XX]",
+    "clearSoleOwnedLabel": "[XX-Clear sole-owned accounts to unassigned-XX]",
+    "toasts": {
+      "loadFailed": "[XX-Failed to load owners-XX]",
+      "created": "[XX-Owner created-XX]",
+      "updated": "[XX-Owner updated-XX]",
+      "saveFailed": "[XX-Failed to save owner-XX]",
+      "deleted": "[XX-Owner deleted-XX]",
+      "deleteFailed": "[XX-Failed to delete owner-XX]"
+    }
+  },
   "preferences": {
     "heading": "[XX-Preferences-XX]",
     "groups": {
@@ -1207,6 +1239,7 @@
     "sectionsAriaLabel": "[XX-Settings sections-XX]",
     "profile": "[XX-Profile-XX]",
     "preferences": "[XX-Preferences-XX]",
+    "owners": "[XX-Owners-XX]",
     "tours": "[XX-Guided Tours-XX]",
     "notifications": "[XX-Notifications-XX]",
     "security": "[XX-Security-XX]",

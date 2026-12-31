@@ -24,6 +24,7 @@ import { accountsApi } from "@/lib/accounts";
 import { usePersistedAccountFilter } from "@/hooks/usePersistedAccountFilter";
 import { transferScopeFor, transferScopeKey } from '@/lib/transfer-scope';
 import { ReportAccountMultiSelect } from "@/components/reports/ReportAccountMultiSelect";
+import { ReportOwnerSelect } from "@/components/reports/ReportOwnerSelect";
 import {
   IncomeExpensePeriodItem,
   CategorySpendingItem,
@@ -142,6 +143,7 @@ export function CashFlowReport() {
   } = useReportPeriod({ defaultRange: "6m", alignment: 'month' });
   const tagKeys = useTagKeys();
   const [tagKey, setTagKey] = useReportState('tag-key', '');
+  const [selectedOwnerId, setSelectedOwnerId] = useReportState<string>('owner', '');
   // Which tag-key bucket is selected. Owned here so the main chart can follow
   // the tab; TagKeyBreakdownBuckets is controlled by it.
   const [activeBucketValue, setActiveBucketValue] = useReportState('tag-value', '');
@@ -188,6 +190,7 @@ export function CashFlowReport() {
         startDate: rangeStart || undefined,
         endDate: rangeEnd,
         ...(selectedAccountIds.length > 0 ? { accountIds: selectedAccountIds } : {}),
+        ...(selectedOwnerId ? { ownerIds: selectedOwnerId } : {}),
       };
       // Fetch all data in parallel
       const [cashFlowResponse, incomeResponse, spendingResponse] =
@@ -206,7 +209,7 @@ export function CashFlowReport() {
         ]);
       return { cashFlowResponse, incomeResponse, spendingResponse };
     },
-    [isValid, rangeStart, rangeEnd, breakdownKey, accountIdsKey, scopeKey],
+    [isValid, rangeStart, rangeEnd, breakdownKey, accountIdsKey, selectedOwnerId, scopeKey],
   );
 
   const { activeBucket, flowBucket, flowsByPeriod } = useTaggedFlowBucket(
@@ -437,12 +440,18 @@ export function CashFlowReport() {
       <div className={`${CARD_CLASS} p-4`}>
         <ReportToolbar
           account={
-            <ReportAccountMultiSelect
-              accounts={offeredAccounts}
-              value={selectedAccountIds}
-              onChange={setSelectedAccountIds}
-              filter={nonInvestmentAccounts}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <ReportOwnerSelect
+                value={selectedOwnerId}
+                onChange={setSelectedOwnerId}
+              />
+              <ReportAccountMultiSelect
+                accounts={offeredAccounts}
+                value={selectedAccountIds}
+                onChange={setSelectedAccountIds}
+                filter={nonInvestmentAccounts}
+              />
+            </div>
           }
           dateRange={
             <DateRangeSelector

@@ -2611,6 +2611,53 @@ CREATE TABLE saved_filters (
 CREATE UNIQUE INDEX uq_saved_filters_user_surface_name
     ON saved_filters (user_id, surface, lower(name));
 
+-- Account ownership and fractional joint assets.
+CREATE TABLE owners (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name VARCHAR(100) NOT NULL,
+    color VARCHAR(7),
+    icon VARCHAR(50),
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_owners_id_user UNIQUE (id, user_id)
+);
+
+CREATE UNIQUE INDEX uq_owners_user_lower_name
+    ON owners (user_id, LOWER(name));
+
+CREATE INDEX idx_owners_user_id
+    ON owners (user_id);
+
+CREATE TABLE account_ownerships (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    account_id UUID NOT NULL,
+    owner_id UUID NOT NULL,
+    share_percent NUMERIC(7, 4) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT ck_account_ownerships_share_percent
+        CHECK (share_percent > 0 AND share_percent <= 100),
+    CONSTRAINT uq_account_ownerships_account_owner
+        UNIQUE (account_id, owner_id),
+    CONSTRAINT fk_account_ownerships_account
+        FOREIGN KEY (account_id, user_id)
+        REFERENCES accounts (id, user_id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_account_ownerships_owner
+        FOREIGN KEY (owner_id, user_id)
+        REFERENCES owners (id, user_id)
+        ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_account_ownerships_user_owner
+    ON account_ownerships (user_id, owner_id);
+
+CREATE INDEX idx_account_ownerships_account
+    ON account_ownerships (account_id);
+
 -- Row-Level Security identity helpers (see docs/specs/row-level-security.md).
 --
 -- app.current_user_id -- effective user (the owner when a delegate is acting).
@@ -2686,6 +2733,8 @@ CREATE TRIGGER update_refresh_tokens_updated_at BEFORE UPDATE ON refresh_tokens 
 CREATE TRIGGER update_custom_reports_updated_at BEFORE UPDATE ON custom_reports FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 CREATE TRIGGER update_investment_reports_updated_at BEFORE UPDATE ON investment_reports FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 CREATE TRIGGER update_saved_filters_updated_at BEFORE UPDATE ON saved_filters FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+CREATE TRIGGER update_owners_updated_at BEFORE UPDATE ON owners FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+CREATE TRIGGER update_account_ownerships_updated_at BEFORE UPDATE ON account_ownerships FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
 -- NOTE: Account balances (current_balance) are managed by application code
 -- (accounts.service.ts, transactions.service.ts, import.service.ts) via updateBalance() calls.
@@ -6537,6 +6586,26 @@ CREATE POLICY budget_wizard_drafts_isolation ON budget_wizard_drafts
 -- saved_filters carries its own user_id
 DROP POLICY IF EXISTS saved_filters_isolation ON saved_filters;
 CREATE POLICY saved_filters_isolation ON saved_filters
+  USING (
+    user_id = (SELECT app_current_user_id()) OR (SELECT app_bypass_rls())
+  )
+  WITH CHECK (
+    user_id = (SELECT app_current_user_id()) OR (SELECT app_bypass_rls())
+  );
+
+-- owners carries its own user_id
+DROP POLICY IF EXISTS owners_isolation ON owners;
+CREATE POLICY owners_isolation ON owners
+  USING (
+    user_id = (SELECT app_current_user_id()) OR (SELECT app_bypass_rls())
+  )
+  WITH CHECK (
+    user_id = (SELECT app_current_user_id()) OR (SELECT app_bypass_rls())
+  );
+
+-- account_ownerships carries its own user_id
+DROP POLICY IF EXISTS account_ownerships_isolation ON account_ownerships;
+CREATE POLICY account_ownerships_isolation ON account_ownerships
   USING (
     user_id = (SELECT app_current_user_id()) OR (SELECT app_bypass_rls())
   )

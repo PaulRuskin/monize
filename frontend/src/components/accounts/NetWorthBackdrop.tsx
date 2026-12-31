@@ -17,6 +17,8 @@ interface NetWorthBackdropProps {
    * over it now shows. The shape on screen stays until the new one lands.
    */
   refreshKey?: number;
+  /** Optional owner filter (`ownerIds` query param) for owner-weighted net worth. */
+  ownerIds?: string;
 }
 
 /**
@@ -30,14 +32,18 @@ interface NetWorthBackdropProps {
  * drawing as a dip. A failed request draws nothing: the Net Worth report is
  * where the history is read.
  */
-export function NetWorthBackdrop({ refreshKey = 0 }: NetWorthBackdropProps) {
+export function NetWorthBackdrop({ refreshKey = 0, ownerIds }: NetWorthBackdropProps) {
   const today = useFinancialToday();
   const { data } = useReportData(
     () => {
       const { start, end } = resolveRangePreset(BACKDROP_RANGE, { alignment: 'month', today });
-      return netWorthApi.getMonthly({ startDate: start || undefined, endDate: end });
+      return netWorthApi.getMonthly({
+        startDate: start || undefined,
+        endDate: end,
+        ownerIds: ownerIds || undefined,
+      });
     },
-    [today, refreshKey],
+    [today, refreshKey, ownerIds],
   );
 
   const values = useMemo(

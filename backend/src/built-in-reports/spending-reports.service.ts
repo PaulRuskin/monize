@@ -1,5 +1,8 @@
 import { assetValueChangeExclusionSql } from "../common/asset-value-change-filter.util";
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
+import { AccountOwnershipService } from "../owners/account-ownership.service";
+import type { ParsedOwnerFilter } from "../owners/owner-filter.util";
+import { buildOwnerWeightJoinSql } from "../owners/owner-weight-sql.util";
 import {
   CategoryType,
   categoryTypeIs,
@@ -62,6 +65,7 @@ export interface SpendingByCategoryOptions {
    * its categories' rows.
    */
   groupBy?: "category" | "categoryGroup";
+  ownerFilter?: ParsedOwnerFilter;
 }
 
 /**
@@ -101,9 +105,10 @@ export const UNCATEGORIZED_OUTFLOW = "COALESCE(ts.amount, t.amount) < 0";
 
 // The ledger population is shared by category, payee and month. The optional
 // category joins for the payee view identify the same reporting parent.
-export function spendingComponentsSql(parentJoin = ""): string {
+export function spendingComponentsSql(parentJoin = "", ownerJoin = ""): string {
   return `
       FROM transactions t
+      ${ownerJoin}
       LEFT JOIN transaction_splits ts ON ts.transaction_id = t.id
       LEFT JOIN accounts a ON a.id = t.account_id
       LEFT JOIN categories c ON c.id = COALESCE(ts.category_id, t.category_id) AND c.user_id = t.user_id
@@ -138,22 +143,29 @@ export function spendingPostingsSql(
   {
     byMonth = false,
     categoryGroupParam,
+    ownerJoin = "",
+    ownerWeightExpr = "1",
   }: {
     byMonth?: boolean;
     /** A `uuid[]` of the categories a category group filter admits. */
     categoryGroupParam?: string;
+    ownerJoin?: string;
+    ownerWeightExpr?: string;
   } = {},
 ): string {
   const month = "TO_CHAR(p.transaction_date, 'YYYY-MM')";
+  const weightedAmt =
+    ownerWeightExpr === "1" ? "-p.amount" : `(-p.amount * ${ownerWeightExpr})`;
   return `
       SELECT
         ${byMonth ? `${month} AS month,` : ""}
         p.category_id,
         p.currency_code,
         ${rateBasisColumnsSql(currencyParam, "p")},
-        SUM(-p.amount) AS total,
-        SUM(-p.amount) FILTER (WHERE p.basis_charge) AS trading_charges
+        SUM(${weightedAmt}) AS total,
+        SUM(${weightedAmt}) FILTER (WHERE p.basis_charge) AS trading_charges
       FROM ${investmentCategoryPostingsSql()} p
+      ${ownerJoin}
       JOIN categories c ON c.id = p.category_id AND c.user_id = p.user_id
       WHERE ${postingFilterSql("p", filter)}
         AND ${categoryTypeIs("c", "expense")}
@@ -248,6 +260,8 @@ export class SpendingReportsService {
   constructor(
     private dataSource: DataSource,
     private currencyService: ReportCurrencyService,
+    @Optional()
+    private readonly accountOwnershipService?: AccountOwnershipService,
   ) {}
 
   /**
@@ -324,27 +338,47 @@ export class SpendingReportsService {
     // (docs/specs/report-rounding-and-aggregation.md section 6).
     const places = await this.currencyService.getReportPlaces(defaultCurrency);
 
-    let query = `
-      SELECT
-        COALESCE(ts.category_id, t.category_id) as category_id,
-        t.currency_code,
-        ${rateBasisColumnsSql("$3")},
-        SUM(${NET_SPEND_AMOUNT}) as total,
-        NULL::numeric AS trading_charges
-      ${spendingComponentsSql()}
-    `;
+    const ownerWeights =
+      options.ownerFilter && this.accountOwnershipService
+        ? await this.accountOwnershipService.resolveAccountWeights(
+            userId,
+            options.ownerFilter,
+          )
+        : undefined;
 
-    const params: (string | string[] | undefined)[] = [
-      userId,
-      endDate,
-      defaultCurrency,
-    ];
+    const params: unknown[] = [userId, endDate, defaultCurrency];
     const postingFilter: {
       -readonly [K in keyof PostingFilter]: PostingFilter[K];
     } = {
       user: "$1",
       to: "$2",
     };
+
+    const ownerTx = buildOwnerWeightJoinSql(
+      ownerWeights,
+      "t.account_id",
+      params.length + 1,
+    );
+    params.push(...ownerTx.params);
+    const ownerPost = buildOwnerWeightJoinSql(
+      ownerWeights,
+      "p.account_id",
+      ownerWeights ? 4 : params.length + 1,
+    );
+    const weightedSpendExpr =
+      ownerTx.weightExpr === "1"
+        ? NET_SPEND_AMOUNT
+        : `((${NET_SPEND_AMOUNT}) * ${ownerTx.weightExpr})`;
+
+    let query = `
+      SELECT
+        COALESCE(ts.category_id, t.category_id) as category_id,
+        t.currency_code,
+        ${rateBasisColumnsSql("$3")},
+        SUM(${weightedSpendExpr}) as total,
+        NULL::numeric AS trading_charges
+      ${spendingComponentsSql("", ownerTx.joinSql)}
+    `;
 
     if (startDate) {
       query += ` AND t.transaction_date >= $${params.length + 1}`;
@@ -389,7 +423,11 @@ export class SpendingReportsService {
     // A posting carries no tag, so the household view of one tag value has
     // none to add.
     if (!(tagKey && tagValue)) {
-      query += ` UNION ALL ${spendingPostingsSql(postingFilter, "$3", { categoryGroupParam: groupParam })}`;
+      query += ` UNION ALL ${spendingPostingsSql(postingFilter, "$3", {
+        categoryGroupParam: groupParam,
+        ownerJoin: ownerPost.joinSql,
+        ownerWeightExpr: ownerPost.weightExpr,
+      })}`;
     }
 
     const rawResults: (RawCategoryAggregate & {
@@ -570,10 +608,30 @@ export class SpendingReportsService {
     userId: string,
     startDate: string | undefined,
     endDate: string,
+    ownerFilter?: ParsedOwnerFilter,
   ): Promise<SpendingByPayeeResponse> {
     const defaultCurrency =
       await this.currencyService.getDefaultCurrency(userId);
     const places = await this.currencyService.getReportPlaces(defaultCurrency);
+    const ownerWeights =
+      ownerFilter && this.accountOwnershipService
+        ? await this.accountOwnershipService.resolveAccountWeights(
+            userId,
+            ownerFilter,
+          )
+        : undefined;
+
+    const params: unknown[] = [userId, endDate, defaultCurrency];
+    const ownerTx = buildOwnerWeightJoinSql(
+      ownerWeights,
+      "t.account_id",
+      params.length + 1,
+    );
+    params.push(...ownerTx.params);
+    const weightedSpendExpr =
+      ownerTx.weightExpr === "1"
+        ? NET_SPEND_AMOUNT
+        : `((${NET_SPEND_AMOUNT}) * ${ownerTx.weightExpr})`;
 
     let query = `
       SELECT
@@ -582,16 +640,17 @@ export class SpendingReportsService {
         COALESCE(parent.category_type, c.category_type) IS NOT NULL AS classified,
         t.payee_id, t.payee_name, t.currency_code,
         ${rateBasisColumnsSql("$3")},
-        SUM(${NET_SPEND_AMOUNT}) as total
-      ${spendingComponentsSql(`
+        SUM(${weightedSpendExpr}) as total
+      ${spendingComponentsSql(
+        `
         LEFT JOIN categories parent ON parent.id = c.parent_id AND parent.user_id = t.user_id
-      `)}
+      `,
+        ownerTx.joinSql,
+      )}
     `;
 
-    const params: (string | undefined)[] = [userId, endDate, defaultCurrency];
-
     if (startDate) {
-      query += ` AND t.transaction_date >= $4`;
+      query += ` AND t.transaction_date >= $${params.length + 1}`;
       params.push(startDate);
     }
 
@@ -698,10 +757,35 @@ export class SpendingReportsService {
     userId: string,
     startDate: string | undefined,
     endDate: string,
+    ownerFilter?: ParsedOwnerFilter,
   ): Promise<MonthlySpendingTrendResponse> {
     const defaultCurrency =
       await this.currencyService.getDefaultCurrency(userId);
     const places = await this.currencyService.getReportPlaces(defaultCurrency);
+    const ownerWeights =
+      ownerFilter && this.accountOwnershipService
+        ? await this.accountOwnershipService.resolveAccountWeights(
+            userId,
+            ownerFilter,
+          )
+        : undefined;
+
+    const params: unknown[] = [userId, endDate, defaultCurrency];
+    const ownerTx = buildOwnerWeightJoinSql(
+      ownerWeights,
+      "t.account_id",
+      params.length + 1,
+    );
+    params.push(...ownerTx.params);
+    const ownerPost = buildOwnerWeightJoinSql(
+      ownerWeights,
+      "p.account_id",
+      ownerWeights ? 4 : params.length + 1,
+    );
+    const weightedSpendExpr =
+      ownerTx.weightExpr === "1"
+        ? NET_SPEND_AMOUNT
+        : `((${NET_SPEND_AMOUNT}) * ${ownerTx.weightExpr})`;
 
     let query = `
       SELECT
@@ -709,24 +793,28 @@ export class SpendingReportsService {
         COALESCE(ts.category_id, t.category_id) as category_id,
         t.currency_code,
         ${rateBasisColumnsSql("$3")},
-        SUM(${NET_SPEND_AMOUNT}) as total,
+        SUM(${weightedSpendExpr}) as total,
         NULL::numeric AS trading_charges
-      ${spendingComponentsSql()}
+      ${spendingComponentsSql("", ownerTx.joinSql)}
     `;
 
-    const params: (string | undefined)[] = [userId, endDate, defaultCurrency];
-
+    let fromParam: string | undefined;
     if (startDate) {
-      query += ` AND t.transaction_date >= $4`;
+      fromParam = `$${params.length + 1}`;
+      query += ` AND t.transaction_date >= ${fromParam}`;
       params.push(startDate);
     }
 
     query += `
       GROUP BY TO_CHAR(t.transaction_date, 'YYYY-MM'), COALESCE(ts.category_id, t.category_id), t.currency_code, ${RATE_BASIS_GROUP_BY}
       UNION ALL ${spendingPostingsSql(
-        { user: "$1", to: "$2", ...(startDate ? { from: "$4" } : {}) },
+        { user: "$1", to: "$2", ...(fromParam ? { from: fromParam } : {}) },
         "$3",
-        { byMonth: true },
+        {
+          byMonth: true,
+          ownerJoin: ownerPost.joinSql,
+          ownerWeightExpr: ownerPost.weightExpr,
+        },
       )}
       ORDER BY month
     `;

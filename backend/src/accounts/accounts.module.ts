@@ -34,6 +34,7 @@ import { LoanRateChangesModule } from "../loan-rate-changes/loan-rate-changes.mo
 import { CurrenciesModule } from "../currencies/currencies.module";
 import { NotificationCenterModule } from "../notification-center/notification-center.module";
 import { TransactionRulesModule } from "../transaction-rules/transaction-rules.module";
+import { OwnersModule } from "../owners/owners.module";
 
 @Module({
   imports: [
@@ -68,6 +69,7 @@ import { TransactionRulesModule } from "../transaction-rules/transaction-rules.m
     // its email on the PAYMENTS channel matrix. No forwardRef --
     // NotificationCenterModule depends on nothing but the connection.
     NotificationCenterModule,
+    OwnersModule,
     // The loan's "Payment matching" rule is created through
     // TransactionRulesService. forwardRef: TransactionRulesModule imports this
     // module back (name resolution for the rule tools).

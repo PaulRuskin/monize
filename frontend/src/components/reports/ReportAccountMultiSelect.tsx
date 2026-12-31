@@ -8,6 +8,10 @@ import { orderForPicker } from '@/lib/account-utils';
 import { Account } from '@/types/account';
 import { buildLogicalAccounts } from '@/lib/logical-accounts';
 import { useAccountPickerIcon } from '@/components/accounts/shared/AccountPickerIcon';
+import { ReportOwnerSelect } from '@/components/reports/ReportOwnerSelect';
+import { ownerWeightOf } from '@/lib/owner-weights';
+import { ownersApi } from '@/lib/owners';
+import type { Owner } from '@/types/owner';
 
 // Rapid checkbox toggles (the typical multi-account selection flow) should
 // collapse into a single reload once the user pauses, matching the debounce in
@@ -93,7 +97,25 @@ export function ReportAccountMultiSelect({
   // selection) is only notified after the user pauses.
   const [draft, setDraft] = useState(value);
   const [syncedValue, setSyncedValue] = useState(value);
+  const [owners, setOwners] = useState<Owner[]>([]);
+  const [selectedOwnerId, setSelectedOwnerId] = useState('');
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (mode !== 'portfolio') return;
+    let cancelled = false;
+    ownersApi
+      .getAll()
+      .then((list) => {
+        if (!cancelled) setOwners(list);
+      })
+      .catch(() => {
+        // Ignore in isolated tests
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode]);
 
   // Adopt external value changes (e.g. a reset) without a setState-in-effect.
   if (value !== syncedValue && !sameIds(value, syncedValue)) {
@@ -121,6 +143,7 @@ export function ReportAccountMultiSelect({
   );
 
   const handleChange = (next: string[]) => {
+    setSelectedOwnerId('');
     setDraft(next);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
@@ -128,6 +151,47 @@ export function ReportAccountMultiSelect({
       onChange(next);
     }, ACCOUNT_DEBOUNCE_MS);
   };
+
+  const handleOwnerChange = (ownerId: string) => {
+    setSelectedOwnerId(ownerId);
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    if (!ownerId) {
+      setDraft([]);
+      onChange([]);
+      return;
+    }
+    const matching = offered
+      .filter((entry) => ownerWeightOf(entry.logical.primary, ownerId) > 0)
+      .map((entry) => entry.id);
+    setDraft(matching);
+    onChange(matching);
+  };
+
+  if (mode === 'portfolio' && owners.length > 0) {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <ReportOwnerSelect
+          value={selectedOwnerId}
+          onChange={handleOwnerChange}
+          owners={owners}
+          className={className}
+        />
+        <div className={className}>
+          <MultiSelect
+            ariaLabel={t('reportAccountMultiSelect.ariaLabel')}
+            placeholder={t('reportAccountMultiSelect.placeholder')}
+            options={options}
+            value={draft}
+            onChange={handleChange}
+            menuFitsOptions
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={className}>

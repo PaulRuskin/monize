@@ -18,6 +18,7 @@
     "assetValue": "[XX-Asset Value-XX]",
     "loanBalance": "[XX-Loan Balance-XX]",
     "equity": "[XX-Equity-XX]",
+    "ownerBreakdownTitle": "[XX-Equity by Owner-XX]",
     "chartTitle": "[XX-Equity Over Time-XX]",
     "linkPrompt": "[XX-Link a loan or mortgage to track equity on this asset.-XX]",
     "selectLoan": "[XX-Select a loan-XX]",

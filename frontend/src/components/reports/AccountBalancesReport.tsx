@@ -9,6 +9,9 @@ import { useTranslations } from 'next-intl';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { accountsApi } from '@/lib/accounts';
 import { institutionsApi } from '@/lib/institutions';
+import { ownersApi } from '@/lib/owners';
+import { ownerWeightOf } from '@/lib/owner-weights';
+import type { Owner } from '@/types/owner';
 import { Account, isOwedBalance, type AccountBalancesAsOfResponse } from '@/types/account';
 import { Institution } from '@/types/institution';
 import { buildLogicalAccounts, type LogicalAccount } from '@/lib/logical-accounts';
@@ -63,6 +66,7 @@ const ACCOUNT_TYPE_KEYS = [
 interface ReportPayload {
   accounts: Account[];
   institutions: Institution[];
+  owners: Owner[];
   balances: AccountBalancesAsOfResponse;
 }
 
@@ -113,6 +117,7 @@ export function AccountBalancesReport() {
   // and today is the instant a report with no date chosen is about.
   const financialToday = useFinancialToday();
   const [asOfDate, setAsOfDate] = useReportState<string>('as-of', financialToday);
+  const [selectedOwnerId, setSelectedOwnerId] = useReportState<string>('owner', '');
   const [filters, setFilters] = useReportState<AccountBalanceFilters>('filters', DEFAULT_FILTERS);
   const [groupBy, setGroupBy] = useReportState<GroupBy>('group-by', 'type');
   const [sortBy, setSortBy] = useReportState<SortBy>('sort-by', 'balance');
@@ -139,14 +144,15 @@ export function AccountBalancesReport() {
     reload,
   } = useReportData<ReportPayload>(
     async () => {
-      const [accounts, institutions, balances] = await Promise.all([
+      const [accounts, institutions, owners, balances] = await Promise.all([
         // Closed accounts are selectable now, so they have to be in the list
         // before the status filter can decide whether to show them.
         accountsApi.getAll(true),
         institutionsApi.getAll().catch(() => [] as Institution[]),
+        ownersApi.getAll().catch(() => [] as Owner[]),
         accountsApi.getBalancesAsOf(asOfDate),
       ]);
-      return { accounts, institutions, balances };
+      return { accounts, institutions, owners, balances };
     },
     [asOfDate],
     {
@@ -158,6 +164,7 @@ export function AccountBalancesReport() {
   );
 
   const accounts = useMemo<Account[]>(() => response?.accounts ?? [], [response]);
+  const owners = useMemo<Owner[]>(() => response?.owners ?? [], [response]);
 
   // The figures on screen belong to the date the *response* carries. While a new
   // date is in flight the previous day's numbers are still held, so the heading
@@ -245,10 +252,24 @@ export function AccountBalancesReport() {
     [logicalAccounts, notYetOpened],
   );
 
-  const visibleAccounts = useMemo(
-    () => openedAccounts.filter((entry) => matchesFilters(entry, filters)),
-    [openedAccounts, filters],
-  );
+  const activeOwnerFilter = selectedOwnerId || null;
+  const visibleAccounts = useMemo(() => {
+    const matched = openedAccounts.filter(
+      (entry) =>
+        matchesFilters(entry, filters) &&
+        ownerWeightOf(entry.primary, activeOwnerFilter) > 0,
+    );
+    if (!activeOwnerFilter) return matched;
+    return matched.map((entry) => {
+      const weight = ownerWeightOf(entry.primary, activeOwnerFilter);
+      if (weight === 1) return entry;
+      return {
+        ...entry,
+        combinedValue:
+          entry.combinedValue === null ? null : entry.combinedValue * weight,
+      };
+    });
+  }, [openedAccounts, filters, activeOwnerFilter]);
 
   const institutionNames = useMemo(() => {
     const map = new Map<string, string>();
@@ -738,6 +759,9 @@ export function AccountBalancesReport() {
       <AccountBalancesControls
         asOfDate={asOfDate}
         onAsOfDateChange={setAsOfDate}
+        owners={owners}
+        selectedOwnerId={selectedOwnerId}
+        onSelectedOwnerIdChange={setSelectedOwnerId}
         filters={filters}
         onFiltersChange={setFilters}
         institutionOptions={institutionOptions}

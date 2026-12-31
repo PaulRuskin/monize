@@ -1193,10 +1193,14 @@ export class UsersService {
         userId,
         accountRows.map((r) => r.id),
       );
+      await manager.query("DELETE FROM account_ownerships WHERE user_id = $1", [
+        userId,
+      ]);
       result = await manager.query("DELETE FROM accounts WHERE user_id = $1", [
         userId,
       ]);
       deleted.accounts = result[1] ?? 0;
+      await manager.query("DELETE FROM owners WHERE user_id = $1", [userId]);
     } else {
       // Reset account balances to opening balance when transactions are deleted
       await manager.query(

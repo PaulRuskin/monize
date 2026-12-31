@@ -26,6 +26,7 @@ import { accountsApi } from "@/lib/accounts";
 import { usePersistedAccountFilter } from "@/hooks/usePersistedAccountFilter";
 import { transferScopeFor, transferScopeKey } from '@/lib/transfer-scope';
 import { ReportAccountMultiSelect } from "@/components/reports/ReportAccountMultiSelect";
+import { ReportOwnerSelect } from "@/components/reports/ReportOwnerSelect";
 import { useNumberFormat } from "@/hooks/useNumberFormat";
 import { useReportPeriod } from "@/hooks/useReportPeriod";
 import { REPORT_RANGES_TREND } from "@/lib/report-period";
@@ -183,6 +184,7 @@ export function IncomeVsExpensesReport() {
   // A sale belongs to no category group, so the group view and a group filter
   // leave realized gains out rather than add them to a group's net.
   const realizedAsked = includeRealized && !byGroup && groupIds.length === 0;
+  const [selectedOwnerId, setSelectedOwnerId] = useReportState<string>('owner', '');
 
   const { data: response, isLoading, error, reload } = useReportData(
     () =>
@@ -191,6 +193,7 @@ export function IncomeVsExpensesReport() {
             startDate: rangeStart || undefined,
             endDate: rangeEnd,
             ...(selectedAccountIds.length > 0 ? { accountIds: selectedAccountIds } : {}),
+            ...(selectedOwnerId ? { ownerIds: selectedOwnerId } : {}),
             ...(breakdownKey ? { tagKey: breakdownKey } : {}),
             ...(breakdownKey && transferScope.accountIds
               ? { transferScopeAccountIds: transferScope.accountIds }
@@ -201,7 +204,7 @@ export function IncomeVsExpensesReport() {
             ...(realizedAsked ? { includeRealizedGains: true } : {}),
           })
         : Promise.resolve(null),
-    [isValid, rangeStart, rangeEnd, breakdownKey, accountIdsKey, scopeKey, groupIdsKey, byGroup, realizedAsked],
+    [isValid, rangeStart, rangeEnd, breakdownKey, accountIdsKey, selectedOwnerId, scopeKey, groupIdsKey, byGroup, realizedAsked],
   );
   // The realized figures, once the answer carries them.
   const realized = realizedAsked ? response?.realized : undefined;
@@ -531,12 +534,18 @@ export function IncomeVsExpensesReport() {
       <div className={`${CARD_CLASS} p-4`}>
         <ReportToolbar
           account={
-            <ReportAccountMultiSelect
-              accounts={offeredAccounts}
-              value={selectedAccountIds}
-              onChange={setSelectedAccountIds}
-              filter={includeRealized ? undefined : nonInvestmentAccounts}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <ReportOwnerSelect
+                value={selectedOwnerId}
+                onChange={setSelectedOwnerId}
+              />
+              <ReportAccountMultiSelect
+                accounts={offeredAccounts}
+                value={selectedAccountIds}
+                onChange={setSelectedAccountIds}
+                filter={includeRealized ? undefined : nonInvestmentAccounts}
+              />
+            </div>
           }
           dateRange={
             <DateRangeSelector

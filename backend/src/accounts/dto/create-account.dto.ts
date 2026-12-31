@@ -33,6 +33,7 @@ import {
 import { PaymentMatchingDto } from "./payment-matching.dto";
 import { LoanFeeDto } from "../../loan-fees/dto/loan-fee.dto";
 import { MAX_LOAN_FEES } from "../../loan-installments/loan-fees";
+import { AccountOwnershipInputDto } from "../../owners/dto/account-ownership.dto";
 
 /**
  * Payment frequencies a loan account can carry.
@@ -421,4 +422,16 @@ export class CreateAccountDto {
   @ValidateNested({ each: true })
   @Type(() => LoanFeeDto)
   loanFees?: LoanFeeDto[];
+
+  @ApiPropertyOptional({
+    type: () => [AccountOwnershipInputDto],
+    description:
+      "Optional account ownership shares (empty = unassigned; non-empty must sum to 100%)",
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => AccountOwnershipInputDto)
+  ownerships?: AccountOwnershipInputDto[];
 }

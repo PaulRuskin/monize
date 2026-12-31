@@ -408,6 +408,7 @@ export interface IncomeVsExpensesParams extends ReportQueryParams {
 export interface ReportQueryParams {
   startDate?: string;
   endDate: string;
+  ownerIds?: string;
 }
 
 /** Query parameters Income by Source accepts beyond the window. */

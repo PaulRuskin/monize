@@ -12,7 +12,12 @@ import {
   IsDateString,
   IsIn,
   ValidateIf,
+  IsArray,
+  ArrayMaxSize,
+  ValidateNested,
 } from "class-validator";
+import { Type } from "class-transformer";
+import { AccountOwnershipInputDto } from "../../owners/dto/account-ownership.dto";
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import {
   AccountType,
@@ -397,4 +402,16 @@ export class UpdateAccountDto {
   @IsPositive()
   @Max(999999999999)
   originalPrincipal?: number | null;
+
+  @ApiPropertyOptional({
+    type: () => [AccountOwnershipInputDto],
+    description:
+      "Replace account ownership shares (empty = unassigned; non-empty must sum to 100%)",
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => AccountOwnershipInputDto)
+  ownerships?: AccountOwnershipInputDto[];
 }

@@ -125,6 +125,38 @@
       "newPasswordsNoMatch": "New passwords do not match"
     }
   },
+  "owners": {
+    "heading": "Owners",
+    "description": "Manage household or economic owners to assign full or fractional ownership to your accounts and assets.",
+    "addButton": "Add Owner",
+    "loading": "Loading owners...",
+    "empty": "No owners yet. Add an owner to assign ownership to your accounts and assets.",
+    "accountCount": "{count, plural, =0 {0 accounts} one {1 account} other {# accounts}}",
+    "editButton": "Edit",
+    "deleteButton": "Delete",
+    "createModalTitle": "Add Owner",
+    "editModalTitle": "Edit Owner",
+    "nameLabel": "Name",
+    "namePlaceholder": "e.g. Alice, Bob, Trust",
+    "colorLabel": "Color",
+    "cancel": "Cancel",
+    "save": "Save",
+    "create": "Create",
+    "deleteModalTitle": "Delete Owner",
+    "deleteConfirm": "Delete owner \"{name}\"?",
+    "deleteInUseHint": "This owner is currently assigned to {count, plural, one {1 account} other {# accounts}}. Reassign ownership to another owner or clear sole-owned accounts first.",
+    "reassignLabel": "Reassign ownership to",
+    "reassignNone": "Do not reassign",
+    "clearSoleOwnedLabel": "Clear sole-owned accounts to unassigned",
+    "toasts": {
+      "loadFailed": "Failed to load owners",
+      "created": "Owner created",
+      "updated": "Owner updated",
+      "saveFailed": "Failed to save owner",
+      "deleted": "Owner deleted",
+      "deleteFailed": "Failed to delete owner"
+    }
+  },
   "preferences": {
     "heading": "Preferences",
     "groups": {
@@ -1207,6 +1239,7 @@
     "sectionsAriaLabel": "Settings sections",
     "profile": "Profile",
     "preferences": "Preferences",
+    "owners": "Owners",
     "tours": "Guided Tours",
     "notifications": "Notifications",
     "security": "Security",

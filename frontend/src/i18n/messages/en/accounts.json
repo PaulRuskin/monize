@@ -3,6 +3,23 @@
     "cash": "Cash",
     "brokerage": "Brokerage"
   },
+  "ownership": {
+    "heading": "Ownership",
+    "hint": "Assign one owner (100%) or split joint ownership across multiple owners summing to 100%.",
+    "equalSplit": "Equal split",
+    "noOwnersPrefix": "No owners configured yet.",
+    "manageOwnersLink": "Manage owners in Settings",
+    "sharePercentAria": "Ownership percentage for {name}",
+    "remove": "Remove",
+    "totalLabel": "Total: {percent}",
+    "mustSumTo100": "Ownership shares must sum to 100%",
+    "addOwnerLabel": "Add owner",
+    "addOwnerPlaceholder": "Add an owner...",
+    "filterLabel": "Filter by owner",
+    "allOwners": "All owners",
+    "unassigned": "Unassigned",
+    "weightedSummaryHint": "Showing this owner's share of joint accounts"
+  },
   "paymentMatching": {
     "toggleLabel": "{kind, select, mortgage {Match imported bank payments to this mortgage} other {Match imported bank payments to this loan}}",
     "toggleHelp": "When an imported bank transaction matches the payee pattern, Monize settles the scheduled payment with it and splits it into principal and interest, instead of posting a separate bill transaction.",

@@ -5,6 +5,7 @@
 export const SETTINGS_SECTION_IDS = [
   { id: 'profile', navKey: 'profile', demoVisible: false },
   { id: 'preferences', navKey: 'preferences', demoVisible: true },
+  { id: 'owners', navKey: 'owners', demoVisible: false },
   { id: 'notifications', navKey: 'notifications', demoVisible: true },
   { id: 'security', navKey: 'security', demoVisible: false },
   { id: 'connected-apps', navKey: 'connectedApps', demoVisible: false },

@@ -48,6 +48,18 @@
     "notFound": "Statement not found",
     "dateTaken": "This account already has a statement dated {{ date }}"
   },
+  "owners": {
+    "notFound": "Owner not found",
+    "nameRequired": "Owner name is required",
+    "duplicateName": "An owner named \"{{ name }}\" already exists",
+    "cannotReassignSelf": "Cannot reassign ownership to the owner being deleted",
+    "reassignTargetNotFound": "Target owner for reassignment not found",
+    "cannotClearJoint": "Cannot clear partial shares on joint accounts; reassign to another owner or update the joint accounts first",
+    "inUse": "Owner is still assigned to {{ count }} account(s); reassign or clear ownership before deleting",
+    "duplicateAccountOwner": "An owner can only appear once per account",
+    "invalidSharePercent": "Each ownership share must be greater than 0 and at most 100",
+    "sharesMustSumTo100": "Account ownership shares must sum to exactly 100%"
+  },
   "accounts": {
     "accountWithIdNotFound": "Account with ID {{ id }} not found",
     "notInvestmentPair": "This account is not part of an investment account pair",

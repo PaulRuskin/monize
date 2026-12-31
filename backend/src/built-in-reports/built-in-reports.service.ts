@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import type { ParsedOwnerFilter } from "../owners/owner-filter.util";
 import {
   SpendingReportsService,
   type SpendingByCategoryOptions,
@@ -79,15 +80,23 @@ export class BuiltInReportsService {
     userId: string,
     startDate: string | undefined,
     endDate: string,
+    ownerFilter?: ParsedOwnerFilter,
   ): Promise<SpendingByPayeeResponse> {
-    return this.spendingReports.getSpendingByPayee(userId, startDate, endDate);
+    return ownerFilter
+      ? this.spendingReports.getSpendingByPayee(
+          userId,
+          startDate,
+          endDate,
+          ownerFilter,
+        )
+      : this.spendingReports.getSpendingByPayee(userId, startDate, endDate);
   }
 
   getIncomeBySource(
     userId: string,
     startDate: string | undefined,
     endDate: string,
-    options: { accountIds?: string[] } = {},
+    options: { accountIds?: string[]; ownerFilter?: ParsedOwnerFilter } = {},
   ): Promise<IncomeBySourceResponse> {
     return this.incomeReports.getIncomeBySource(
       userId,
@@ -101,12 +110,20 @@ export class BuiltInReportsService {
     userId: string,
     startDate: string | undefined,
     endDate: string,
+    ownerFilter?: ParsedOwnerFilter,
   ): Promise<MonthlySpendingTrendResponse> {
-    return this.spendingReports.getMonthlySpendingTrend(
-      userId,
-      startDate,
-      endDate,
-    );
+    return ownerFilter
+      ? this.spendingReports.getMonthlySpendingTrend(
+          userId,
+          startDate,
+          endDate,
+          ownerFilter,
+        )
+      : this.spendingReports.getMonthlySpendingTrend(
+          userId,
+          startDate,
+          endDate,
+        );
   }
 
   /**
@@ -189,8 +206,19 @@ export class BuiltInReportsService {
     return this.anomalyReports.getSpendingAnomalies(userId, threshold, months);
   }
 
-  getTaxSummary(userId: string, year: number): Promise<TaxSummaryResponse> {
-    return this.taxRecurringReports.getTaxSummary(userId, year);
+  getTaxSummary(
+    userId: string,
+    year: number,
+    ownerFilter?: ParsedOwnerFilter,
+  ): Promise<TaxSummaryResponse> {
+    return ownerFilter
+      ? this.taxRecurringReports.getTaxSummary(
+          userId,
+          year,
+          undefined,
+          ownerFilter,
+        )
+      : this.taxRecurringReports.getTaxSummary(userId, year);
   }
 
   /**

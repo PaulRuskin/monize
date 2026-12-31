@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
   Inject,
+  Optional,
   forwardRef,
   Logger,
 } from "@nestjs/common";
@@ -142,6 +143,9 @@ import {
 } from "./mortgage-installment-facts";
 import { ScheduledOccurrenceService } from "../scheduled-transactions/scheduled-occurrence.service";
 import { invalidatePortfolioSummary } from "../securities/portfolio-summary-memo";
+import { AccountOwnershipService } from "../owners/account-ownership.service";
+import { AccountOwnershipView } from "../owners/dto/account-ownership.dto";
+import { ParsedOwnerFilter } from "../owners/owner-filter.util";
 
 /**
  * Assets, liabilities and net worth as the summary and the LLM shape state them.
@@ -427,6 +431,8 @@ export class AccountsService {
     // AccountsModule reaches DelegationModule through a forwardRef.
     @Inject(forwardRef(() => JointAccountsService))
     private jointAccounts: JointAccountsService,
+    @Optional()
+    private readonly accountOwnershipService?: AccountOwnershipService,
   ) {}
 
   /**
@@ -465,8 +471,13 @@ export class AccountsService {
       createInvestmentPair,
       paymentMatching,
       loanFees,
+      ownerships,
       ...accountData
     } = createAccountDto;
+
+    if (ownerships !== undefined && this.accountOwnershipService) {
+      this.accountOwnershipService.validateEntries(ownerships);
+    }
 
     await this.assertInstitutionOwned(userId, accountData.institutionId);
 
@@ -533,6 +544,18 @@ export class AccountsService {
       createAccountDto.paymentStartDate &&
       createAccountDto.sourceAccountId
     ) {
+      if (ownerships !== undefined && this.accountOwnershipService) {
+        return withScopedDb(this.dataSource, async (m) => {
+          const created = await this.createLoanAccount(userId, createAccountDto);
+          await this.accountOwnershipService!.setAccountOwnerships(
+            m,
+            userId,
+            created.id,
+            ownerships,
+          );
+          return created;
+        });
+      }
       return this.createLoanAccount(userId, createAccountDto);
     }
 
@@ -544,6 +567,21 @@ export class AccountsService {
       createAccountDto.sourceAccountId &&
       createAccountDto.amortizationMonths
     ) {
+      if (ownerships !== undefined && this.accountOwnershipService) {
+        return withScopedDb(this.dataSource, async (m) => {
+          const created = await this.createMortgageAccount(
+            userId,
+            createAccountDto,
+          );
+          await this.accountOwnershipService!.setAccountOwnerships(
+            m,
+            userId,
+            created.id,
+            ownerships,
+          );
+          return created;
+        });
+      }
       return this.createMortgageAccount(userId, createAccountDto);
     }
 
@@ -632,7 +670,16 @@ export class AccountsService {
         openingBalance,
         currentBalance: openingBalance,
       });
-      return repo.save(account);
+      const savedEntity = await repo.save(account);
+      if (ownerships !== undefined && this.accountOwnershipService) {
+        await this.accountOwnershipService.setAccountOwnerships(
+          m,
+          userId,
+          savedEntity.id,
+          ownerships,
+        );
+      }
+      return savedEntity;
     });
 
     this.actionHistoryService.record(userId, {
@@ -735,6 +782,18 @@ export class AccountsService {
       cashAccount.linkedAccountId = brokerageAccount.id;
       await repo.save(cashAccount);
 
+      if (
+        createAccountDto.ownerships !== undefined &&
+        this.accountOwnershipService
+      ) {
+        await this.accountOwnershipService.setAccountOwnerships(
+          m,
+          userId,
+          cashAccount.id,
+          createAccountDto.ownerships,
+        );
+      }
+
       return { cashAccount, brokerageAccount };
     });
   }
@@ -745,6 +804,7 @@ export class AccountsService {
   async findAll(
     userId: string,
     includeInactive = false,
+    ownerFilter?: ParsedOwnerFilter,
   ): Promise<
     (Account & {
       canDelete?: boolean;
@@ -752,6 +812,8 @@ export class AccountsService {
       lastReconciledDate?: string | null;
       unreconciledCount?: number;
       provisionalCount?: number;
+      ownerships?: AccountOwnershipView[];
+      ownerWeight?: number;
     })[]
   > {
     return withScopedDb(this.dataSource, async (m) => {
@@ -911,7 +973,28 @@ export class AccountsService {
           roundMoney(Number(row.currentBalance), decimalsOf.get(row.accountId)),
         );
 
-      return accounts.map((account) => ({
+      const ownershipsMap = this.accountOwnershipService
+        ? await this.accountOwnershipService.getOwnershipsForAccounts(
+            m,
+            userId,
+            accounts.map((a) => a.id),
+          )
+        : new Map<string, AccountOwnershipView[]>();
+
+      const ownerWeights =
+        ownerFilter && this.accountOwnershipService
+          ? await this.accountOwnershipService.resolveAccountWeights(
+              userId,
+              ownerFilter,
+              m,
+            )
+          : undefined;
+
+      const filteredAccounts = ownerWeights
+        ? accounts.filter((a) => ownerWeights.has(a.id))
+        : accounts;
+
+      return filteredAccounts.map((account) => ({
         ...account,
         currentBalance:
           currentBalanceMap.get(account.id) ?? account.currentBalance,
@@ -923,6 +1006,8 @@ export class AccountsService {
         lastReconciledDate: lastReconciledMap.get(account.id) ?? null,
         unreconciledCount: unreconciledCountMap.get(account.id) ?? 0,
         provisionalCount: provisional.of(account.id, today),
+        ownerships: ownershipsMap.get(account.id) ?? [],
+        ...(ownerWeights ? { ownerWeight: ownerWeights.get(account.id) } : {}),
       }));
     });
   }
@@ -1208,12 +1293,26 @@ export class AccountsService {
   /**
    * Find a single account by ID
    */
-  async findOne(userId: string, id: string): Promise<Account> {
-    const account = await withScopedDb(this.dataSource, (m) =>
-      m.getRepository(Account).findOne({
+  async findOne(
+    userId: string,
+    id: string,
+  ): Promise<Account & { ownerships?: AccountOwnershipView[] }> {
+    const account = await withScopedDb(this.dataSource, async (m) => {
+      const found = await m.getRepository(Account).findOne({
         where: { id, userId },
-      }),
-    );
+      });
+      if (!found) return null;
+      const ownershipsMap = this.accountOwnershipService
+        ? await this.accountOwnershipService.getOwnershipsForAccounts(
+            m,
+            userId,
+            [found.id],
+          )
+        : new Map<string, AccountOwnershipView[]>();
+      return Object.assign(found, {
+        ownerships: ownershipsMap.get(found.id) ?? [],
+      });
+    });
 
     if (!account) {
       throw new NotFoundException(
@@ -1914,6 +2013,18 @@ export class AccountsService {
           }
         }
 
+        if (
+          updateAccountDto.ownerships !== undefined &&
+          this.accountOwnershipService
+        ) {
+          await this.accountOwnershipService.setAccountOwnerships(
+            m,
+            userId,
+            id,
+            updateAccountDto.ownerships,
+          );
+        }
+
         return {
           savedAccount: saved,
           netWorthExclusionChanged,
@@ -2441,8 +2552,13 @@ export class AccountsService {
     userId: string,
     accounts: Account[],
     marketValues: Map<string, AccountMarketValue>,
+    ownerFilter?: ParsedOwnerFilter,
   ): Promise<NetWorthTotals> {
-    const latest = await this.netWorthService.getLatestNetWorth(userId);
+    const latest = await this.netWorthService.getLatestNetWorth(
+      userId,
+      undefined,
+      ownerFilter,
+    );
     // No snapshot at all means the user has no balance history to sum: a known
     // zero, which the market-value flags below can still qualify.
     const month = latest ?? {
@@ -2513,7 +2629,10 @@ export class AccountsService {
   /**
    * Get account summary statistics for a user
    */
-  async getSummary(userId: string): Promise<
+  async getSummary(
+    userId: string,
+    ownerFilter?: ParsedOwnerFilter,
+  ): Promise<
     {
       totalAccounts: number;
       /** Book balances converted into the default currency; `null` unless every one converted. */
@@ -2535,7 +2654,7 @@ export class AccountsService {
     // worth counts too; a closed account at zero adds nothing to either. Every
     // account's snapshot feeds the net-worth totals, so a closed account's
     // positions qualify them as well.
-    const allAccounts = await this.findAll(userId, true);
+    const allAccounts = await this.findAll(userId, true, ownerFilter);
     const accounts = allAccounts.filter((account) => !account.isClosed);
     const balanceAccounts = allAccounts.filter(accountCarriesBalance);
 
@@ -2574,7 +2693,7 @@ export class AccountsService {
     // outside its provisional count (docs/specs/provisional-amounts.md s.8).
     let convertedProvisional = 0;
     for (const account of balanceAccounts) {
-      const amount = Number(account.currentBalance);
+      const amount = Number(account.currentBalance) * (account.ownerWeight ?? 1);
       if (account.currencyCode === defaultCurrency) {
         balanceTotal.addConverted(amount);
       } else if (amount !== 0) {
@@ -2601,6 +2720,7 @@ export class AccountsService {
       userId,
       allAccounts,
       marketValues,
+      ownerFilter,
     );
 
     return {

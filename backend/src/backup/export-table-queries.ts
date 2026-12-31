@@ -4,6 +4,7 @@ import { CATEGORY_TAX_LINE_FILTER_EXPORTS } from "./export-table-queries.categor
 import { KMY_SYNC_EXPORTS } from "./export-table-queries.kmy-sync";
 import { RETIREMENT_PLAN_EXPORTS } from "./export-table-queries.retirement-plans";
 import { SAVED_FILTER_EXPORTS } from "./export-table-queries.saved-filters";
+import { OWNER_EXPORTS } from "./export-table-queries.owners";
 import { SECURITY_RECORD_EXPORTS } from "./export-table-queries.security-records";
 /**
  * What a backup reads, in the order it is read, plus the tables it deliberately
@@ -706,6 +707,7 @@ export function buildExportTableQueries(
       sql: "SELECT * FROM investment_reports WHERE user_id = $1",
     },
     ...SAVED_FILTER_EXPORTS,
+    ...OWNER_EXPORTS,
     {
       key: "import_column_mappings",
       sql: "SELECT * FROM import_column_mappings WHERE user_id = $1",

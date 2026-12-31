@@ -10,6 +10,7 @@ import { accountsApi } from '@/lib/accounts';
 import { getErrorMessage } from '@/lib/errors';
 import { createLogger } from '@/lib/logger';
 import { useNumberFormat } from '@/hooks/useNumberFormat';
+import { computeOwnerEquityBreakdown } from '@/lib/owner-weights';
 import type { DailyBalancePoint } from '@/lib/balance-history';
 import type { Account } from '@/types/account';
 import { CARD_CLASS } from '@/components/ui/Card';
@@ -43,7 +44,7 @@ export function EquityPanel({
   onChanged,
 }: EquityPanelProps) {
   const t = useTranslations('accountDetail-asset');
-  const { formatCurrency } = useNumberFormat();
+  const { formatCurrency, formatPercent } = useNumberFormat();
   const [selectedLoanId, setSelectedLoanId] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -63,6 +64,12 @@ export function EquityPanel({
 
   const loanOwed = linkedLoan ? Math.abs(Number(linkedLoan.currentBalance) || 0) : 0;
   const equity = assetValue - loanOwed;
+  const ownerBreakdown = computeOwnerEquityBreakdown(
+    account.ownerships,
+    linkedLoan?.ownerships,
+    assetValue,
+    loanOwed,
+  );
 
   return (
     <section>
@@ -140,6 +147,45 @@ export function EquityPanel({
                 </dd>
               </div>
             </dl>
+
+            {ownerBreakdown.length > 0 && (
+              <div className="border-t border-gray-200 dark:border-gray-700 pt-3">
+                <h3 className="text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">
+                  {t('equity.ownerBreakdownTitle')}
+                </h3>
+                <div className="space-y-1.5">
+                  {ownerBreakdown.map((row) => (
+                    <div
+                      key={row.ownerId}
+                      className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="inline-block h-2.5 w-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: row.ownerColor || '#64748B' }}
+                          aria-hidden="true"
+                        />
+                        <span className="font-medium text-gray-900 dark:text-gray-100 truncate">
+                          {row.ownerName}
+                        </span>
+                        <span className="text-xs text-gray-500 dark:text-gray-400">
+                          {formatPercent(row.assetSharePercent, 0)}
+                        </span>
+                      </div>
+                      <span
+                        className={`font-semibold ${
+                          row.equityShare < 0
+                            ? 'text-red-600 dark:text-red-400'
+                            : 'text-green-600 dark:text-green-400'
+                        }`}
+                      >
+                        {formatCurrency(row.equityShare, currency)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div>
               <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">

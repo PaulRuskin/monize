@@ -12,6 +12,7 @@ import { buttonClassName } from '@/components/ui/Button';
 import { CARD_CLASS } from '@/components/ui/Card';
 import { ReportToolbarActions } from '@/components/reports/ReportToolbarActions';
 import { ReportToolbar } from '@/components/reports/ReportToolbar';
+import { ReportOwnerSelect } from '@/components/reports/ReportOwnerSelect';
 import { ReportError } from '@/components/reports/ReportError';
 import { PartialDataNotice } from '@/components/reports/PartialDataNotice';
 import { TaxSummarySectionCard, formLabel, sectionShowsClaimable } from '@/components/reports/TaxSummarySectionCard';
@@ -330,9 +331,14 @@ export function TaxSummaryReport() {
     }));
   }, [defaultYear, selectedYear, start]);
 
+  const [selectedOwnerId, setSelectedOwnerId] = useReportState<string>('owner', '');
+
   const { data, isLoading, error, reload } = useReportData(
-    () => builtInReportsApi.getTaxSummary(selectedYear),
-    [selectedYear],
+    () =>
+      selectedOwnerId
+        ? builtInReportsApi.getTaxSummary(selectedYear, selectedOwnerId)
+        : builtInReportsApi.getTaxSummary(selectedYear),
+    [selectedYear, selectedOwnerId],
   );
   const response = data && data.taxYear?.year === selectedYear ? data : null;
 
@@ -402,6 +408,12 @@ export function TaxSummaryReport() {
     <div className="space-y-6">
       <div className={`${CARD_CLASS} p-4`} {...tourAnchor(TOUR_ANCHORS.taxSummaryToolbar)}>
         <ReportToolbar
+          account={
+            <ReportOwnerSelect
+              value={selectedOwnerId}
+              onChange={setSelectedOwnerId}
+            />
+          }
           dateRange={
             <div className="flex items-center gap-2">
               <label

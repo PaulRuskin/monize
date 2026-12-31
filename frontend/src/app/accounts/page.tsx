@@ -12,6 +12,10 @@ import { TOUR_ANCHORS, tourAnchor } from '@/lib/tours/anchors';
 import { AccountList } from '@/components/accounts/AccountList';
 import { AccountFormModal } from '@/components/accounts/AccountFormModal';
 import { accountsApi } from '@/lib/accounts';
+import { ownersApi } from '@/lib/owners';
+import { ownerWeightOf } from '@/lib/owner-weights';
+import { UNASSIGNED_OWNER_ID, type Owner } from '@/types/owner';
+import { Select } from '@/components/ui/Select';
 import { investmentsApi } from '@/lib/investments';
 import { institutionsApi } from '@/lib/institutions';
 import { countLogicalAccounts } from '@/lib/account-utils';
@@ -75,6 +79,8 @@ function AccountsContent() {
   // while the mount load below replaces it with the current one.
   const [snapshot] = useState(() => readPageSnapshot<AccountsSnapshot>(ACCOUNTS_SNAPSHOT_KEY));
   const [accounts, setAccounts] = useState<Account[]>(snapshot?.accounts ?? []);
+  const [owners, setOwners] = useState<Owner[]>([]);
+  const [selectedOwnerId, setSelectedOwnerId] = useState<string>('');
   const [institutions, setInstitutions] = useState<Institution[]>(snapshot?.institutions ?? []);
   const [portfolioValuation, setPortfolioValuation] = useState<PortfolioValuation | null>(
     snapshot?.portfolioValuation ?? null,
@@ -109,7 +115,7 @@ function AccountsContent() {
     const run = async () => {
       const seq = ++loadSeq.current;
       try {
-        const [data, portfolio, insts] = await Promise.all([
+        const [data, portfolio, insts, ownersList] = await Promise.all([
           accountsApi.getAll(true),
           // The valuation, not the summary: this page shows values and
           // holdings only, and the summary's since-inception returns walk
@@ -123,8 +129,10 @@ function AccountsContent() {
             .getAll()
             .then((list) => ({ ok: true as const, list }))
             .catch(() => ({ ok: false as const, list: [] as Institution[] })),
+          ownersApi.getAll().catch(() => [] as Owner[]),
         ]);
         if (seq !== loadSeq.current) return;
+        setOwners(ownersList);
         setAccounts(data);
         setPortfolioValuation(portfolio.valuation);
         setPortfolioFailed(!portfolio.ok);
@@ -277,8 +285,17 @@ function AccountsContent() {
     return (Number(a.currentBalance) || 0) + (Number(a.futureTransactionsSum) || 0);
   };
 
+  const activeOwnerFilter = selectedOwnerId || null;
+  const visibleAccounts = useMemo(
+    () =>
+      activeOwnerFilter
+        ? accounts.filter((a) => ownerWeightOf(a, activeOwnerFilter) > 0)
+        : accounts,
+    [accounts, activeOwnerFilter],
+  );
+
   const summary = useMemo(() => {
-    const activeAccounts = accounts.filter((a) => !a.isClosed);
+    const activeAccounts = visibleAccounts.filter((a) => !a.isClosed);
     // The money cards sum every account whose balance still counts: the open
     // ones and a closed account left holding a balance (`accountCarriesBalance`)
     // or securities (a brokerage's own balance is always zero, so its
@@ -292,7 +309,7 @@ function AccountsContent() {
     // a count of accounts, not of money, so it stays over every active account.
     // A joint account carries the grantee's own overlay in this same field,
     // so no separate branch is needed for it.
-    const countedAccounts = accounts.filter(
+    const countedAccounts = visibleAccounts.filter(
       (a) =>
         !a.excludeFromNetWorth &&
         (accountCarriesBalance(a) || contributedBalance(a) !== 0),
@@ -315,7 +332,11 @@ function AccountsContent() {
     ) => {
       // Compute each contribution once (a brokerage lookup + balance arithmetic)
       // rather than in both the filter and the amount accessor.
-      const contributions = accts.map((a) => ({ account: a, value: contributedBalance(a) }));
+      const contributions = accts.map((a) => {
+        const raw = contributedBalance(a);
+        const weight = ownerWeightOf(a, activeOwnerFilter);
+        return { account: a, value: raw === null ? null : raw * weight };
+      });
       const known = contributions.filter((c): c is { account: Account; value: number } => c.value !== null);
       const unknownCount = contributions.length - known.length;
       // Rounded once, at the places the cards show the reporting currency in.
@@ -357,7 +378,7 @@ function AccountsContent() {
       accountCount: countLogicalAccounts(activeAccounts),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accounts, brokerageMarketValues, unpricedHoldingCounts, incompleteHoldingAccountIds, portfolioFailed, conversionToDefault, defaultCurrency]);
+  }, [visibleAccounts, activeOwnerFilter, brokerageMarketValues, unpricedHoldingCounts, incompleteHoldingAccountIds, portfolioFailed, conversionToDefault, defaultCurrency]);
 
   // Back to the list puts the reader where they left it.
   useRetainScrollPosition(!isLoading);
@@ -383,6 +404,27 @@ function AccountsContent() {
             </Button>
           }
         />
+        {owners.length > 0 && (
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            <div className="w-full sm:w-64">
+              <Select
+                aria-label={t('ownership.filterLabel')}
+                value={selectedOwnerId}
+                onChange={(e) => setSelectedOwnerId(e.target.value)}
+                options={[
+                  { value: '', label: t('ownership.allOwners') },
+                  ...owners.map((o) => ({ value: o.id, label: o.name })),
+                  { value: UNASSIGNED_OWNER_ID, label: t('ownership.unassigned') },
+                ]}
+              />
+            </div>
+            {selectedOwnerId && (
+              <span className="text-xs text-gray-500 dark:text-gray-400">
+                {t('ownership.weightedSummaryHint')}
+              </span>
+            )}
+          </div>
+        )}
         {/* Summary Cards, behind a fold this browser remembers */}
         <CollapsibleSummary
           title={t('page.summary.title')}
@@ -402,7 +444,7 @@ function AccountsContent() {
             }}
             // The net worth's whole history, faintly behind the headline in
             // the Folio and Pebble styles.
-            netWorthBackdrop={<NetWorthBackdrop refreshKey={backdropRefreshKey} />}
+            netWorthBackdrop={<NetWorthBackdrop refreshKey={backdropRefreshKey} ownerIds={selectedOwnerId || undefined} />}
             netWorth={
               <PartialTotal total={summary.totalBalance} displayCurrency={defaultCurrency} provisionalCount={summary.provisional.netWorth}>
                 <MoneyFigure amount={summary.totalBalance.value} currencyCode={defaultCurrency} display />
@@ -476,7 +518,7 @@ function AccountsContent() {
           {isLoading ? (
             <LoadingSpinner text={t('page.loadingAccounts')} />
           ) : (
-            <AccountList accounts={accounts} institutions={institutions} brokerageMarketValues={brokerageMarketValues} unpricedHoldingCounts={unpricedHoldingCounts} incompleteHoldingAccountIds={incompleteHoldingAccountIds} heldPositionCounts={heldPositionCounts} portfolioFailed={portfolioFailed} defaultCurrency={defaultCurrency} convertToDefault={convertToDefault} conversionToDefault={conversionToDefault} onEdit={openEdit} onRefresh={loadAccounts} />
+            <AccountList accounts={visibleAccounts} institutions={institutions} brokerageMarketValues={brokerageMarketValues} unpricedHoldingCounts={unpricedHoldingCounts} incompleteHoldingAccountIds={incompleteHoldingAccountIds} heldPositionCounts={heldPositionCounts} portfolioFailed={portfolioFailed} defaultCurrency={defaultCurrency} convertToDefault={convertToDefault} conversionToDefault={conversionToDefault} onEdit={openEdit} onRefresh={loadAccounts} />
           )}
         </div>
       </main>

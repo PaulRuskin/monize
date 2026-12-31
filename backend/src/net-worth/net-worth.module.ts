@@ -16,6 +16,7 @@ import { NetWorthController } from "./net-worth.controller";
 import { DelegationModule } from "../delegation/delegation.module";
 import { NotificationsModule } from "../notifications/notifications.module";
 import { CurrenciesModule } from "../currencies/currencies.module";
+import { OwnersModule } from "../owners/owners.module";
 import { RateHistoryUpgradeSweepService } from "../currencies/rate-history-upgrade-sweep.service";
 
 @Module({
@@ -40,6 +41,7 @@ import { RateHistoryUpgradeSweepService } from "../currencies/rate-history-upgra
     // from the provider (`series-rate-fill.ts`). CurrenciesModule reaches back
     // here through SecuritiesModule, so forwardRef.
     forwardRef(() => CurrenciesModule),
+    OwnersModule,
   ],
   providers: [
     NetWorthService,
